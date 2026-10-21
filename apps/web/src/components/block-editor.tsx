@@ -7,11 +7,15 @@ import {
   Copy,
   File,
   Image,
+  MessageSquare,
   Music2,
+  Paperclip,
   Plus,
+  Rows3,
   Trash2,
   Type,
   Video,
+  Workflow,
   X,
 } from "lucide-react";
 import {
@@ -33,21 +37,64 @@ function Section({
   children,
   open = false,
   count,
+  name,
+  icon,
 }: {
   title: string;
   children: ReactNode;
   open?: boolean;
   count?: number;
+  name?: string;
+  icon?: ReactNode;
 }) {
   return (
-    <details className="block-section" open={open}>
+    <details
+      className={`block-section${name ? ` block-section-${name}` : ""}`}
+      id={name ? `block-section-${name}` : undefined}
+      data-section={name}
+      open={open}
+    >
       <summary>
+        {icon && <span className="section-icon">{icon}</span>}
         <span>{title}</span>
         {count !== undefined && <small>{count}</small>}
         <ChevronDown size={15} />
       </summary>
       <div className="block-section-body">{children}</div>
     </details>
+  );
+}
+
+function MessageSections() {
+  const sections = [
+    { name: "message", label: "Сообщение", icon: MessageSquare },
+    { name: "attachment", label: "Вложение", icon: Paperclip },
+    { name: "buttons", label: "Кнопки", icon: Rows3 },
+  ];
+  return (
+    <nav className="block-content-picker" aria-label="Содержимое блока">
+      {sections.map(({ name, label, icon: Icon }) => (
+        <button
+          type="button"
+          key={name}
+          aria-controls={`block-section-${name}`}
+          onClick={(event) => {
+            const section = event.currentTarget
+              .closest(".block-editor-scroll")
+              ?.querySelector<HTMLDetailsElement>(`[data-section="${name}"]`);
+            if (!section) return;
+            section.open = true;
+            section.scrollIntoView({ block: "nearest" });
+            section
+              .querySelector<HTMLElement>("textarea, input, button")
+              ?.focus({ preventScroll: true });
+          }}
+        >
+          <Icon size={17} />
+          <span>{label}</span>
+        </button>
+      ))}
+    </nav>
   );
 }
 
@@ -278,7 +325,7 @@ export function BlockEditor() {
       <div className="block-editor-scroll" key={block.id}>
         <fieldset disabled={!editable}>
           {block.kind === "start" && (
-            <Section title="Условие запуска" open>
+            <Section title="Условие запуска" icon={<Icon size={17} />} open>
               <label className="editor-label" htmlFor="start-command">
                 Команда
               </label>
@@ -293,7 +340,13 @@ export function BlockEditor() {
           )}
           {block.kind === "message" && (
             <>
-              <Section title="Текст" open>
+              <MessageSections />
+              <Section
+                title="Сообщение"
+                name="message"
+                icon={<MessageSquare size={17} />}
+                open
+              >
                 <div className="message-input">
                   <textarea
                     aria-label="Текст сообщения"
@@ -305,6 +358,11 @@ export function BlockEditor() {
                   />
                   <div className="message-input-footer">
                     <button
+                      type="button"
+                      disabled={
+                        block.text.length + "{first_name}".length >
+                        (block.attachment ? 1024 : 4096)
+                      }
                       onClick={() =>
                         update(block.id, { text: `${block.text}{first_name}` })
                       }
@@ -318,7 +376,12 @@ export function BlockEditor() {
                   </div>
                 </div>
               </Section>
-              <Section title="Вложение" open={Boolean(block.attachment)}>
+              <Section
+                title="Вложение"
+                name="attachment"
+                icon={<Paperclip size={17} />}
+                open={Boolean(block.attachment)}
+              >
                 <div className="attachment-types">
                   {media.map((item) => (
                     <button
@@ -381,11 +444,16 @@ export function BlockEditor() {
               </Section>
               <Section
                 title="Кнопки"
+                name="buttons"
+                icon={<Rows3 size={17} />}
                 count={block.buttons.length}
                 open={block.buttons.length > 0}
               >
                 {block.buttons.map((button, i) => (
                   <div className="button-editor" key={button.id}>
+                    <span className="button-position" aria-hidden="true">
+                      {i + 1}
+                    </span>
                     <input
                       aria-label={`Текст кнопки ${i + 1}`}
                       maxLength={64}
@@ -433,7 +501,7 @@ export function BlockEditor() {
             </>
           )}
           {block.kind === "delay" && (
-            <Section title="Задержка" open>
+            <Section title="Задержка" icon={<Icon size={17} />} open>
               <label htmlFor="delay-value" className="editor-label">
                 Время ожидания
               </label>
@@ -466,6 +534,7 @@ export function BlockEditor() {
           {(block.kind === "action" || block.kind === "condition") && (
             <Section
               title={block.kind === "action" ? "Действие" : "Условие"}
+              icon={<Icon size={17} />}
               open
             >
               <label htmlFor="block-tag" className="editor-label">
@@ -480,7 +549,11 @@ export function BlockEditor() {
             </Section>
           )}
           {block.kind !== "start" && (
-            <Section title="Переходы">
+            <Section
+              title="Переходы"
+              name="transitions"
+              icon={<Workflow size={17} />}
+            >
               {outputHandles(block).map((handle) => (
                 <Transition key={handle} block={block} handle={handle} />
               ))}

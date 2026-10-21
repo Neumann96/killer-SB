@@ -1,0 +1,241 @@
+/* The inspector is a stack of distinct modules, independent of canvas styling. */
+.block-editor {
+  container-type: inline-size;
+}
+
+.block-editor-scroll {
+  background: #f6f7f9;
+  padding: 12px;
+  scrollbar-gutter: stable;
+}
+
+.block-editor-scroll > fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.block-content-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  padding: 1px 0 2px;
+}
+
+.block-content-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 5px;
+  border: 1px dashed #cbd0db;
+  border-radius: 6px;
+  background: #fff;
+  color: #4b4e5b;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.block-content-picker button:hover:not(:disabled) {
+  border-color: #858b9c;
+  background: #fff;
+  color: #17181f;
+}
+
+.block-content-picker svg {
+  flex: 0 0 auto;
+}
+
+.block-section {
+  flex-shrink: 0;
+  overflow: clip;
+  border: 1px solid #dce0e7;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.block-section > summary {
+  min-height: 44px;
+  padding: 11px 13px;
+  gap: 9px;
+  color: #252630;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 650;
+}
+
+.block-section > summary > .section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  color: #7b8191;
+}
+
+.block-section-message > summary > .section-icon {
+  color: #ce3e79;
+}
+
+.block-section > summary > small {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #e9ecf1;
+  color: #616979;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.block-section > summary > svg {
+  flex: 0 0 auto;
+  color: #9298a7;
+}
+
+.block-section[open] > summary {
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e7e9ef;
+}
+
+.block-section-body {
+  padding: 0 12px 12px;
+}
+
+.block-section-buttons {
+  border-color: #d5dbe5;
+  background: #f0f3f7;
+}
+
+.block-section-attachment {
+  background: #fafbfc;
+}
+
+.block-section-transitions {
+  background: #f0f1f4;
+}
+
+.block-editor .message-input {
+  border-color: #d8dce5;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.block-editor .message-input:focus-within {
+  border-color: #a2a7b7;
+  box-shadow: 0 0 0 2px #30334208;
+}
+
+.block-editor .message-input textarea {
+  min-height: 205px;
+  padding: 12px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+
+.block-editor .message-input-footer {
+  min-height: 35px;
+  padding: 7px 10px;
+  border-top-color: #e8eaf0;
+  background: #fafbfc;
+}
+
+.block-editor .message-input-footer button {
+  gap: 5px;
+  color: #656c7d;
+}
+
+.block-editor .message-input-footer > span {
+  color: #777f90;
+  font-variant-numeric: tabular-nums;
+}
+
+.block-editor .button-editor {
+  gap: 6px;
+  padding: 2px 7px;
+  border-color: #ccd3df;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.button-position {
+  min-width: 19px;
+  color: #9299a8;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.block-editor .button-editor input {
+  min-width: 0;
+  padding: 10px 4px;
+  font-size: 15px;
+}
+
+.block-editor .add-button-row {
+  margin-top: 8px;
+  border-color: #c2c9d6;
+  border-radius: 6px;
+  background: #fff9;
+  color: #555e72;
+}
+
+.block-editor .attachment-types {
+  gap: 6px;
+}
+
+.block-editor .attachment-types button {
+  border-color: #d8dde6;
+  border-radius: 6px;
+  background: #fff;
+  color: #5e6677;
+}
+
+.block-editor .attachment-types button.active {
+  border-color: #9ba4b5;
+  background: #edf0f5;
+  color: #303746;
+}
+
+.block-section-body input,
+.block-section-body select {
+  border-radius: 6px;
+}
+
+.block-editor-footer {
+  padding: 12px 20px;
+  box-shadow: 0 -3px 12px #24273605;
+}
+
+.block-editor :is(button, summary):focus-visible {
+  outline: 2px solid #717a8f;
+  outline-offset: 2px;
+}
+
+@container (max-width: 380px) {
+  .block-content-picker button {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 650px) {
+  .block-editor-scroll {
+    padding: 9px;
+  }
+
+  .block-section > summary {
+    padding: 10px;
+  }
+
+  .block-section-body {
+    padding: 0 9px 10px;
+  }
+}
