@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -249,7 +249,17 @@ export function FlowbotWorkspace({ onProjects }: { onProjects(): void }) {
             <span className="flowbot-symbol" aria-hidden="true">
               <span className="brand-initial">f</span>
               <span className="brand-rest">
-                <span>lowbot</span>
+                <span className="brand-word">
+                  {Array.from("lowbot").map((letter, index) => (
+                    <span
+                      className="brand-letter"
+                      key={index}
+                      style={{ "--letter-index": index } as CSSProperties}
+                    >
+                      {letter}
+                    </span>
+                  ))}
+                </span>
               </span>
               <span className="brand-point" />
             </span>
