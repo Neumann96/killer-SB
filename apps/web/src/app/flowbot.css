@@ -1,5 +1,6 @@
 .flowbot-shell {
   min-height: 500px;
+  --navigation-reveal-duration: 450ms;
 }
 .navigation-rail {
   width: 60px;
@@ -18,8 +19,8 @@
   border-right: 1px solid var(--line);
   overflow: hidden;
   transition:
-    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.36s ease;
+    width var(--navigation-reveal-duration) linear,
+    box-shadow var(--navigation-reveal-duration) ease;
 }
 .app-navigation.expanded {
   width: 224px;
@@ -57,15 +58,15 @@
   display: block;
   align-self: flex-start;
   margin-left: 14px;
-  max-width: 0;
-  height: 35px;
+  width: 0;
+  height: 40px;
   overflow: hidden;
-  opacity: 0;
-  filter: blur(7px);
-  transition:
-    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.36s ease,
-    opacity 0.2s ease;
+  transition: width var(--navigation-reveal-duration) linear;
+}
+.brand-rest > span {
+  display: block;
+  width: max-content;
+  padding-right: 9px;
 }
 .brand-rest::after {
   content: "";
@@ -73,19 +74,18 @@
   top: 0;
   bottom: 0;
   right: 0;
-  width: 22px;
+  width: 14px;
   background: linear-gradient(100deg, #ffffff00, #ffffffcf 70%, #ffffff);
-  backdrop-filter: blur(5px);
+  backdrop-filter: blur(3px);
   transform: skewX(-12deg);
-  transition: opacity 0.36s ease;
+  transition: opacity 0s;
 }
 .expanded .brand-rest {
-  max-width: 145px;
-  filter: blur(0);
-  opacity: 1;
+  width: 120px;
 }
 .expanded .brand-rest::after {
   opacity: 0;
+  transition-delay: var(--navigation-reveal-duration);
 }
 .flowbot-symbol .brand-point {
   width: 5px;
@@ -95,6 +95,10 @@
   margin-left: 7px;
   margin-bottom: 2px;
   border-radius: 50%;
+  transition: margin-left var(--navigation-reveal-duration) linear;
+}
+.expanded .brand-point {
+  margin-left: 0;
 }
 .navigation-item {
   display: flex;
@@ -826,9 +830,13 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .flowbot-shell {
+    --navigation-reveal-duration: 0ms;
+  }
   .app-navigation,
   .brand-rest,
   .brand-rest::after,
+  .brand-point,
   .block-section > summary > svg {
     transition: none;
   }

@@ -1,35 +1,23 @@
-/* Comfortable text and hit targets; the canvas still uses the user's zoom. */
+/* Larger type inside the original compact controls. */
 :root {
   --control-text: 14px;
-  --control-height: 44px;
 }
 body {
   font-size: 14px;
 }
 .button {
   font-size: var(--control-text);
-  min-height: var(--control-height);
-  padding: 11px 16px;
-}
-.flowbot-header {
-  height: 76px;
-  min-height: 76px;
+  min-height: 36px;
+  padding: 8px 14px;
 }
 .flowbot-heading h1 {
   font-size: 16px;
   color: #53535f;
 }
-.flowbot-header-actions {
-  gap: 10px;
-}
 .flowbot-header-actions .button {
-  min-height: var(--control-height);
+  min-height: 34px;
   font-size: var(--control-text);
-  padding: 11px 16px;
-}
-.flowbot-header-actions .button > svg {
-  width: 17px;
-  height: 17px;
+  padding: 6px 12px;
 }
 .button-launch {
   color: #fff;
@@ -43,32 +31,12 @@ body {
 .button-launch:focus-visible {
   outline-color: #23865c;
 }
-.sheets-toolbar {
-  min-height: 54px;
-  height: 54px;
-  gap: 6px;
-}
 .sheet-tabs > button {
   font-size: 14px;
-  gap: 10px;
   color: #747480;
-}
-.sheet-tabs > button > span {
-  max-width: 280px;
-}
-.sheets-toolbar > .icon-button {
-  width: 36px;
-  height: 36px;
-}
-.sheets-toolbar > .icon-button svg {
-  width: 18px;
-  height: 18px;
 }
 .compact-save {
   font-size: 12px;
-}
-.navigation-item {
-  height: 46px;
 }
 .navigation-item > span {
   font-size: 14px;
@@ -80,13 +48,9 @@ body {
   font-size: 13px;
 }
 .add-block-button {
-  min-height: 44px;
+  min-height: 32px;
   font-size: 14px;
-  padding: 11px 15px;
-}
-.block-palette {
-  top: 52px;
-  width: 300px;
+  padding: 6px 11px;
 }
 .palette-heading {
   font-size: 13px;
@@ -98,19 +62,8 @@ body {
   font-size: 12px;
   color: #7d7d89;
 }
-.control-group .icon-button {
-  width: 34px;
-  height: 34px;
-}
 .zoom-label {
   font-size: 12px;
-  width: 42px;
-}
-.flow-card {
-  width: 300px;
-}
-.flow-card.kind-start {
-  width: 210px;
 }
 .flow-card-heading {
   font-size: 13px;
@@ -128,7 +81,7 @@ body {
 }
 .node-button {
   font-size: 13px;
-  min-height: 38px;
+  padding: 7px 12px;
 }
 .flow-card-body p.node-caption,
 .tag-value,
@@ -137,22 +90,13 @@ body {
 }
 .block-editor-top {
   font-size: 14px;
-  padding: 20px 22px 14px;
   color: #70707f;
-}
-.block-editor-actions {
-  gap: 3px;
-}
-.block-editor-actions .icon-button {
-  width: 32px;
-  height: 32px;
 }
 .block-name-field input {
   font-size: 17px;
 }
 .block-section > summary {
   font-size: 15px;
-  padding: 20px 22px;
 }
 .block-section > summary > small {
   font-size: 12px;
@@ -166,11 +110,9 @@ body {
 .block-section-body select,
 .block-editor .button-editor input {
   font-size: 15px;
-  min-height: 44px;
 }
 .block-editor .message-input textarea {
   font-size: 15px;
-  min-height: 200px;
   line-height: 1.8;
 }
 .block-editor .message-input-footer button {
@@ -181,7 +123,7 @@ body {
 }
 .block-editor .add-button-row {
   font-size: 14px;
-  min-height: 44px;
+  padding: 10px 12px;
 }
 .attachment-types button {
   font-size: 13px;
@@ -190,13 +132,6 @@ body {
 .attachment-input .text-button,
 .editor-help {
   font-size: 12px;
-}
-.delay-fields {
-  grid-template-columns: minmax(0, 1fr) 130px;
-}
-.transition-row .icon-button {
-  width: 36px;
-  height: 40px;
 }
 .block-edit-status {
   font-size: 13px;
@@ -211,14 +146,8 @@ body {
 .bot-connect-form input {
   font-size: 14px;
 }
-.dialog-content input {
-  min-height: 44px;
-}
 .permission-grid label {
   font-size: 13px;
-}
-.permission-grid input {
-  min-height: 0;
 }
 .member-heading strong,
 .project-list strong {
@@ -231,24 +160,11 @@ body {
 }
 .access-presets > .button {
   font-size: 12px;
-  min-height: 34px;
 }
-@media (max-width: 700px) {
-  .flowbot-header {
-    padding: 0 14px;
-    gap: 10px;
-  }
-  .flowbot-header-actions {
-    gap: 6px;
-  }
+@media (max-width: 650px) {
   .flowbot-header-actions .button {
-    width: 42px;
-    min-width: 42px;
-    padding: 10px;
-  }
-  .flowbot-header-actions .button > span,
-  .flowbot-header-actions .button > svg:last-child:not(:first-child) {
-    display: none;
+    min-height: 31px;
+    padding: 0;
   }
   .flowbot-heading h1 {
     display: block;
@@ -258,19 +174,8 @@ body {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .sheets-toolbar {
-    padding: 0 8px 0 12px;
-    gap: 1px;
-  }
   .sheet-tabs > button {
     font-size: 13px;
-  }
-  .sheet-tabs > button > span {
-    max-width: 160px;
-  }
-  .sheets-toolbar > .icon-button {
-    width: 32px;
-    height: 36px;
   }
   .block-editor .message-input textarea {
     font-size: 15px;

@@ -248,7 +248,9 @@ export function FlowbotWorkspace({ onProjects }: { onProjects(): void }) {
           >
             <span className="flowbot-symbol" aria-hidden="true">
               <span className="brand-initial">f</span>
-              <span className="brand-rest">lowbot</span>
+              <span className="brand-rest">
+                <span>lowbot</span>
+              </span>
               <span className="brand-point" />
             </span>
           </button>
