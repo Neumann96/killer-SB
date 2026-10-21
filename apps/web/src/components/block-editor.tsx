@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowRight,
-  Check,
   ChevronDown,
   Copy,
   File,
@@ -161,7 +160,7 @@ export function BlockEditor() {
   }, []);
   if (!block) return null;
   const Icon = kindIcons[block.kind];
-  const accent = block.accent ?? defaultAccents[block.kind];
+  const accent = defaultAccents[block.kind];
   const media = [
     { kind: "image", label: "Фото", icon: Image },
     { kind: "video", label: "Видео", icon: Video },
@@ -431,28 +430,13 @@ export function BlockEditor() {
             />
           </Section>
         )}
-        <Section title="Переходы">
-          {outputHandles(block).map((handle) => (
-            <Transition key={handle} block={block} handle={handle} />
-          ))}
-        </Section>
-        <Section title="Цвет блока">
-          <div className="accent-swatches">
-            {(["rose", "violet", "mint", "amber", "slate"] as const).map(
-              (color) => (
-                <button
-                  key={color}
-                  className={`accent-swatch swatch-${color} ${accent === color ? "active" : ""}`}
-                  aria-label={`Акцент: ${{ rose: "розовый", violet: "лиловый", mint: "мятный", amber: "янтарный", slate: "графитовый" }[color]}`}
-                  aria-pressed={accent === color}
-                  onClick={() => update(block.id, { accent: color })}
-                >
-                  {accent === color && <Check size={12} />}
-                </button>
-              ),
-            )}
-          </div>
-        </Section>
+        {block.kind !== "start" && (
+          <Section title="Переходы">
+            {outputHandles(block).map((handle) => (
+              <Transition key={handle} block={block} handle={handle} />
+            ))}
+          </Section>
+        )}
       </div>
       <div className="block-editor-footer">
         <button

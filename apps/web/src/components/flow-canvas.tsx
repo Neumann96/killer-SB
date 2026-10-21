@@ -52,7 +52,7 @@ const FlowCard = memo(function FlowCard({
   const addBlock = useEditor((state) => state.addBlock);
   return (
     <article
-      className={`flow-card accent-${block.accent ?? defaultAccents[block.kind]} ${selected ? "is-selected" : ""} kind-${block.kind}`}
+      className={`flow-card accent-${defaultAccents[block.kind]} ${selected ? "is-selected" : ""} kind-${block.kind}`}
     >
       {block.kind !== "start" && (
         <Handle type="target" position={Position.Left} id="in" />
