@@ -80,7 +80,7 @@
   transform-origin: 50% 75%;
   transition:
     transform var(--brand-letter-duration) var(--navigation-reveal-easing),
-    filter var(--brand-letter-duration) ease-out,
+    filter max(80ms, calc(var(--brand-letter-duration) - var(--letter-index) * 20ms)) ease-out,
     opacity 120ms ease-out;
 }
 .expanded .brand-letter {
@@ -99,14 +99,13 @@
   background: linear-gradient(100deg, #ffffff00, #ffffffcf 70%, #ffffff);
   backdrop-filter: blur(3px);
   transform: skewX(-12deg);
-  transition: opacity 0s;
+  transition: opacity 90ms ease-out;
 }
 .expanded .brand-rest {
   width: 120px;
 }
 .expanded .brand-rest::after {
   opacity: 0;
-  transition-delay: var(--navigation-reveal-duration);
 }
 .flowbot-symbol .brand-point {
   width: 5px;
