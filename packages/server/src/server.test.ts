@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { demoFlow } from "@killer-sb/domain";
+import { demoFlow, type DelayUnit } from "@killer-sb/domain";
 import { LocalRepository, seal, unseal } from "./index";
 import { LocalEngine } from "./engine";
 import { inspectToken, TelegramClient, TelegramError } from "./telegram";
@@ -30,6 +30,7 @@ function setup(transport?: typeof fetch) {
   return { repo, engine, sent, key, clock: Date.now() + 100000 };
 }
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const repo of open.splice(0)) repo.db.close();
 });
 const start = (update_id = 1) => ({
@@ -95,6 +96,32 @@ describe("token protection", () => {
 });
 
 describe("durable Telegram path", () => {
+  it.each<[DelayUnit, number]>([
+    ["seconds", 2000], ["minutes", 120000], ["hours", 7200000], ["days", 172800000],
+  ])("persists a %s delay and does not continue before it is due", async (unit, milliseconds) => {
+    const { repo, engine, key } = setup();
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const flow = structuredClone(demoFlow);
+    flow.nodes = flow.nodes.filter((node) => ["start", "delay", "tag"].includes(node.id));
+    flow.nodes.find((node) => node.kind === "delay")!.delay = { value: 2, unit };
+    flow.edges = [
+      { id: "start-delay", source: "start", target: "delay", sourceHandle: "next" },
+      { id: "delay-tag", source: "delay", target: "tag", sourceHandle: "next" },
+    ];
+    repo.activate("42", flow);
+    await engine.ingest("42", start());
+    await engine.drainOne(now);
+    await engine.drainOne(now);
+    const job = repo.db.prepare("SELECT due FROM jobs WHERE node_id='tag' AND state='pending'").get();
+    expect(job?.due).toBe(now + milliseconds);
+    const resumed = new LocalEngine(repo);
+    resumed.recover();
+    expect(await resumed.drainOne(now + milliseconds - 1)).toBe(false);
+    expect(repo.session(key)?.tags).toEqual([]);
+    expect(await resumed.drainOne(now + milliseconds)).toBe(true);
+    expect(repo.session(key)?.tags).toEqual([flow.nodes.find((node) => node.id === "tag")!.tag]);
+  });
   it("deduplicates updates and callbacks, persists delay and respects /stop", async () => {
     const { repo, engine, sent, key, clock } = setup();
     await engine.ingest("42", start());

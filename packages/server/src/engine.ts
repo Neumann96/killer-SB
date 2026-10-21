@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { nextBlock } from "@killer-sb/domain";
+import { delayDurationMs, nextBlock } from "@killer-sb/domain";
 import { LocalRepository, type Job, type Session } from "./index";
 import { TelegramClient, TelegramError, type TelegramUpdate } from "./telegram";
 
@@ -265,7 +265,7 @@ export class LocalEngine {
           job,
           session,
           nextBlock(flow!, node!.id)?.id ?? null,
-          node!.kind === "delay" ? node!.delayMinutes * 60000 : 0,
+          node!.kind === "delay" ? delayDurationMs(node!) : 0,
         );
     } catch (error) {
       const apiError =

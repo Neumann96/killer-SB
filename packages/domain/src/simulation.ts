@@ -1,4 +1,4 @@
-import { nextBlock, type Flow, type Block } from "./index";
+import { formatDelay, nextBlock, type Flow, type Block } from "./index";
 
 export type SimulationEntry = {
   type: "message" | "system" | "user";
@@ -47,7 +47,7 @@ function walk(
       state.entries.push({
         type: "system",
         nodeId: node.id,
-        text: `Пауза ${node.delayMinutes} мин`,
+        text: `Пауза ${formatDelay(node)}`,
       });
       state.waiting = { nodeId: node.id, kind: "delay" };
       return state;

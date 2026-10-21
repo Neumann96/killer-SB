@@ -30,7 +30,7 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import { kindLabels, type Block, type BlockKind } from "@killer-sb/domain";
+import { formatDelay, kindLabels, type Block, type BlockKind } from "@killer-sb/domain";
 import { useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 
@@ -84,7 +84,7 @@ const FlowCard = memo(function FlowCard({
         {block.kind === "delay" && (
           <div className="node-value">
             <Clock3 size={15} />
-            <strong>{block.delayMinutes}</strong> минут
+            <strong>{formatDelay(block)}</strong>
           </div>
         )}
         {block.kind === "action" && (

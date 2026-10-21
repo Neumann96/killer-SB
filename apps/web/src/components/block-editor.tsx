@@ -14,7 +14,16 @@ import {
   Video,
   X,
 } from "lucide-react";
-import { kindLabels, outputHandles, type Block } from "@killer-sb/domain";
+import {
+  delayUnitLabels,
+  delayUnits,
+  getDelay,
+  kindLabels,
+  maxDelayValue,
+  outputHandles,
+  type Block,
+  type DelayUnit,
+} from "@killer-sb/domain";
 import { useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 import { kindIcons } from "./flow-canvas";
@@ -161,6 +170,15 @@ export function BlockEditor() {
   if (!block) return null;
   const Icon = kindIcons[block.kind];
   const accent = defaultAccents[block.kind];
+  const delay = getDelay(block);
+  function setDelay(value: number, unit: DelayUnit) {
+    update(block!.id, {
+      delay: {
+        value: Math.max(1, Math.min(maxDelayValue(unit), Math.trunc(value) || 1)),
+        unit,
+      },
+    });
+  }
   const media = [
     { kind: "image", label: "Фото", icon: Image },
     { kind: "video", label: "Видео", icon: Video },
@@ -394,24 +412,31 @@ export function BlockEditor() {
         )}
         {block.kind === "delay" && (
           <Section title="Задержка" open>
-            <label htmlFor="delay-minutes" className="editor-label">
-              Время ожидания, минут
+            <label htmlFor="delay-value" className="editor-label">
+              Время ожидания
             </label>
-            <input
-              id="delay-minutes"
-              type="number"
-              min={1}
-              max={10080}
-              value={block.delayMinutes}
-              onChange={(e) =>
-                update(block.id, {
-                  delayMinutes: Math.max(
-                    1,
-                    Math.min(10080, Number(e.target.value) || 1),
-                  ),
-                })
-              }
-            />
+            <div className="delay-fields">
+              <input
+                id="delay-value"
+                type="number"
+                min={1}
+                max={maxDelayValue(delay.unit)}
+                step={1}
+                value={delay.value}
+                onChange={(e) => setDelay(Number(e.target.value), delay.unit)}
+              />
+              <select
+                aria-label="Единица времени"
+                value={delay.unit}
+                onChange={(e) => setDelay(delay.value, e.target.value as DelayUnit)}
+              >
+                {delayUnits.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {delayUnitLabels[unit]}
+                  </option>
+                ))}
+              </select>
+            </div>
           </Section>
         )}
         {(block.kind === "action" || block.kind === "condition") && (

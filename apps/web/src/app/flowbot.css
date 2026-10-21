@@ -370,6 +370,14 @@
   font-size: 12px;
   padding: 11px 12px;
 }
+.delay-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  gap: 8px;
+}
+.delay-fields input {
+  min-width: 0;
+}
 .block-editor .message-input textarea {
   min-height: 175px;
   font-size: 13px;

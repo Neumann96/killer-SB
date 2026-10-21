@@ -8,6 +8,33 @@ export const blockKindSchema = z.enum([
   "action",
 ]);
 export type BlockKind = z.infer<typeof blockKindSchema>;
+export const delayUnits = ["seconds", "minutes", "hours", "days"] as const;
+export type DelayUnit = (typeof delayUnits)[number];
+export const delayUnitLabels: Record<DelayUnit, string> = {
+  seconds: "Секунды",
+  minutes: "Минуты",
+  hours: "Часы",
+  days: "Дни",
+};
+const delayUnitMs: Record<DelayUnit, number> = {
+  seconds: 1000,
+  minutes: 60000,
+  hours: 3600000,
+  days: 86400000,
+};
+const maxDelayMs = 7 * 86400000;
+export function maxDelayValue(unit: DelayUnit): number {
+  return maxDelayMs / delayUnitMs[unit];
+}
+export const delaySchema = z
+  .object({
+    value: z.number().int().min(1).max(604800),
+    unit: z.enum(delayUnits),
+  })
+  .refine((delay) => delay.value <= maxDelayValue(delay.unit), {
+    message: "Максимальная задержка — 7 дней.",
+  });
+export type Delay = z.infer<typeof delaySchema>;
 export const blockSchema = z.object({
   id: z.string().min(1),
   kind: blockKindSchema,
@@ -26,9 +53,37 @@ export const blockSchema = z.object({
     .array(z.object({ id: z.string().min(1), label: z.string().max(64) }))
     .max(8),
   delayMinutes: z.number().int().min(1).max(10080),
+  delay: delaySchema.optional(),
   tag: z.string().max(80),
 });
 export type Block = z.infer<typeof blockSchema>;
+export function getDelay(block: Block): Delay {
+  // Older drafts and immutable publications store minutes only.
+  return block.delay ?? { value: block.delayMinutes, unit: "minutes" };
+}
+export function delayDurationMs(block: Block): number {
+  const delay = getDelay(block);
+  return delay.value * delayUnitMs[delay.unit];
+}
+export function formatDelay(block: Block): string {
+  const { value, unit } = getDelay(block);
+  const forms: Record<DelayUnit, readonly string[]> = {
+    seconds: ["секунда", "секунды", "секунд"],
+    minutes: ["минута", "минуты", "минут"],
+    hours: ["час", "часа", "часов"],
+    days: ["день", "дня", "дней"],
+  };
+  const last = value % 10;
+  const plural =
+    value % 100 >= 11 && value % 100 <= 14
+      ? 2
+      : last === 1
+        ? 0
+        : last >= 2 && last <= 4
+          ? 1
+          : 2;
+  return `${value} ${forms[unit][plural]}`;
+}
 export const flowSchema = z.object({
   schemaVersion: z.literal(1),
   id: z.string().min(1),
