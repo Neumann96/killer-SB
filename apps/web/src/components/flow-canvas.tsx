@@ -22,12 +22,10 @@ import {
   Clock3,
   Flag,
   GitBranch,
-  Hand,
   Maximize,
   MessageSquare,
   Paperclip,
   Minus,
-  MousePointer2,
   Plus,
   Tag,
   X,
@@ -173,38 +171,13 @@ const edgeDefaults = {
   },
 };
 const fitOptions = { padding: 0.12, duration: 250 };
+const proOptions = { hideAttribution: true };
 
-function CanvasControls({
-  hand,
-  setHand,
-}: {
-  hand: boolean;
-  setHand: (value: boolean) => void;
-}) {
+function CanvasControls() {
   const { fitView, zoomIn, zoomOut } = useReactFlow();
   const { zoom } = useViewport();
   return (
     <div className="canvas-controls">
-      <div className="control-group">
-        <button
-          className={!hand ? "active" : ""}
-          title="Выбор блоков"
-          aria-label="Выбор блоков"
-          aria-pressed={!hand}
-          onClick={() => setHand(false)}
-        >
-          <MousePointer2 size={16} />
-        </button>
-        <button
-          className={hand ? "active" : ""}
-          title="Перемещение канвы"
-          aria-label="Перемещение канвы"
-          aria-pressed={hand}
-          onClick={() => setHand(true)}
-        >
-          <Hand size={16} />
-        </button>
-      </div>
       <div className="control-group">
         <IconButton
           label="Уменьшить"
@@ -233,7 +206,6 @@ function CanvasInner() {
   const selectedId = useEditor((state) => state.selectedId);
   const select = useEditor((state) => state.select);
   const [palette, setPalette] = useState(false);
-  const [hand, setHand] = useState(true);
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, setCenter } = useReactFlow();
@@ -304,6 +276,7 @@ function CanvasInner() {
         edges={edges}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={edgeDefaults}
+        proOptions={proOptions}
         onInit={(instance) => {
           if ((ref.current?.clientWidth ?? 900) < 650)
             instance.setCenter(407, 300, { zoom: 0.85 });
@@ -329,8 +302,8 @@ function CanvasInner() {
         defaultViewport={{ x: 36, y: 75, zoom: 0.8 }}
         minZoom={0.25}
         maxZoom={1.5}
-        panOnDrag={hand ? true : [1, 2]}
-        selectionOnDrag={!hand}
+        panOnDrag
+        selectionOnDrag={false}
         nodesDraggable
         deleteKeyCode={["Backspace", "Delete"]}
         snapToGrid
@@ -411,7 +384,7 @@ function CanvasInner() {
           </div>
         )}
       </div>
-      <CanvasControls hand={hand} setHand={setHand} />
+      <CanvasControls />
     </div>
   );
 }
