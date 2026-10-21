@@ -1,9 +1,9 @@
 packages:
   - apps/*
   - packages/*
+allowBuilds:
+  esbuild: true
+  sharp: true
+  "@swc/core": true
 minimumReleaseAgeExclude:
   - lucide-react@1.61.0
-onlyBuiltDependencies:
-  - esbuild
-  - sharp
-  - '@swc/core'

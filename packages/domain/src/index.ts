@@ -15,6 +15,13 @@ export const blockSchema = z.object({
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   title: z.string().max(100),
   text: z.string().max(4096),
+  attachment: z
+    .object({
+      kind: z.enum(["image", "video", "audio", "file"]),
+      url: z.string().max(2048),
+    })
+    .nullable()
+    .optional(),
   buttons: z
     .array(z.object({ id: z.string().min(1), label: z.string().max(64) }))
     .max(8),
@@ -51,6 +58,59 @@ export const savedProjectSchema = z.object({
   flow: flowSchema,
   publication: publicationSchema.nullable(),
 });
+
+export const sheetSchema = z.object({
+  id: z.string().min(1),
+  flow: flowSchema,
+  publication: publicationSchema.nullable(),
+});
+export const workspaceSchema = z.object({
+  schemaVersion: z.literal(2),
+  activeSheetId: z.string(),
+  sheets: z.array(sheetSchema).min(1).max(50),
+});
+export type Sheet = z.infer<typeof sheetSchema>;
+export type SavedWorkspace = z.infer<typeof workspaceSchema>;
+
+export function readWorkspace(value: unknown): SavedWorkspace {
+  const result = workspaceSchema.safeParse(value);
+  if (result.success) {
+    if (
+      !result.data.sheets.some(
+        (sheet) => sheet.id === result.data.activeSheetId,
+      )
+    )
+      throw new Error("Не найден активный лист");
+    if (
+      new Set(result.data.sheets.map((sheet) => sheet.id)).size !==
+      result.data.sheets.length
+    )
+      throw new Error("Повторяются листы");
+    return result.data;
+  }
+  const legacy = savedProjectSchema.parse(value);
+  return {
+    schemaVersion: 2,
+    activeSheetId: legacy.flow.id,
+    sheets: [
+      {
+        id: legacy.flow.id,
+        flow: legacy.flow,
+        publication: legacy.publication,
+      },
+    ],
+  };
+}
+
+export function emptyFlow(id: string, title: string): Flow {
+  return {
+    schemaVersion: 1,
+    id,
+    title,
+    nodes: [createBlock("start", `${id}-start`, { x: 100, y: 160 })],
+    edges: [],
+  };
+}
 
 export const kindLabels: Record<BlockKind, string> = {
   start: "Старт",
@@ -179,13 +239,30 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     if (!node.title.trim())
       issues.push({ nodeId: node.id, message: "Укажите название блока." });
     if (
-      (node.kind === "message" || node.kind === "start") &&
+      (node.kind === "start" ||
+        (node.kind === "message" && !node.attachment?.url)) &&
       !node.text.trim()
     ) {
       issues.push({
         nodeId: node.id,
         message: `«${node.title}»: добавьте ${node.kind === "start" ? "команду входа" : "текст сообщения"}.`,
       });
+    }
+    if (node.attachment) {
+      if (node.text.length > 1024)
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: подпись вложения должна быть не длиннее 1024 символов.`,
+        });
+      try {
+        const url = new URL(node.attachment.url);
+        if (url.protocol !== "https:") throw new Error();
+      } catch {
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: укажите HTTPS-ссылку на вложение.`,
+        });
+      }
     }
     if (
       (node.kind === "condition" || node.kind === "action") &&
@@ -247,11 +324,12 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     if (required)
       for (const handle of outputHandles(node)) {
         if (!outputs.has(`${node.id}:${handle}`)) {
-          const outlet = handle === "next"
-            ? "выход"
-            : node.kind === "condition"
-              ? `ветку «${handle === "yes" ? "Да" : "Нет"}»`
-              : `кнопку «${node.buttons.find((button) => button.id === handle)?.label ?? handle}»`;
+          const outlet =
+            handle === "next"
+              ? "выход"
+              : node.kind === "condition"
+                ? `ветку «${handle === "yes" ? "Да" : "Нет"}»`
+                : `кнопку «${node.buttons.find((button) => button.id === handle)?.label ?? handle}»`;
           issues.push({
             nodeId: node.id,
             message: `«${node.title}»: соедините ${outlet} со следующим блоком.`,

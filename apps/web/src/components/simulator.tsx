@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CheckCheck,
   Clock3,
+  Paperclip,
   RotateCcw,
   Send,
   Tag,
@@ -58,6 +59,25 @@ export function Simulator({
                 {entry.type === "message" ? (
                   <>
                     <div className="chat-bubble">
+                      {entry.attachment && (
+                        <a
+                          className="chat-media-link"
+                          href={entry.attachment.url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <Paperclip size={16} />
+                          {
+                            {
+                              image: "Фото",
+                              video: "Видео",
+                              audio: "Аудио",
+                              file: "Файл",
+                            }[entry.attachment.kind]
+                          }
+                          <ArrowRight size={13} />
+                        </a>
+                      )}
                       {entry.text}
                       <span className="chat-meta">
                         12:00 <CheckCheck size={13} />

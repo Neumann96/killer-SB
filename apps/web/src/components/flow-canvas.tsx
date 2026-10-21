@@ -25,6 +25,7 @@ import {
   Hand,
   Maximize,
   MessageSquare,
+  Paperclip,
   Minus,
   MousePointer2,
   Plus,
@@ -67,6 +68,16 @@ const FlowCard = memo(function FlowCard({
       </header>
       <div className="flow-card-body">
         <h3>{block.title}</h3>
+        {block.attachment && (
+          <span className="node-attachment">
+            <Paperclip size={13} />
+            {
+              { image: "Фото", video: "Видео", audio: "Аудио", file: "Файл" }[
+                block.attachment.kind
+              ]
+            }
+          </span>
+        )}
         {(block.kind === "message" || block.kind === "start") && (
           <p className={block.kind === "start" ? "command" : ""}>
             {block.text || "Добавьте текст сообщения"}
@@ -120,8 +131,7 @@ const FlowCard = memo(function FlowCard({
       ) : (
         <Handle type="source" position={Position.Right} id="next" />
       )}
-      {block.kind !== "start" &&
-        !(block.kind === "message" && block.buttons.length) &&
+      {!(block.kind === "message" && block.buttons.length) &&
         block.kind !== "condition" && (
           <button
             type="button"
@@ -223,7 +233,7 @@ function CanvasInner() {
   const selectedId = useEditor((state) => state.selectedId);
   const select = useEditor((state) => state.select);
   const [palette, setPalette] = useState(false);
-  const [hand, setHand] = useState(false);
+  const [hand, setHand] = useState(true);
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, setCenter } = useReactFlow();
@@ -321,7 +331,7 @@ function CanvasInner() {
         maxZoom={1.5}
         panOnDrag={hand ? true : [1, 2]}
         selectionOnDrag={!hand}
-        nodesDraggable={!hand}
+        nodesDraggable
         deleteKeyCode={["Backspace", "Delete"]}
         snapToGrid
         snapGrid={[10, 10]}
@@ -349,11 +359,6 @@ function CanvasInner() {
           ariaLabel="Мини-карта сценария"
         />
       </ReactFlow>
-      <div className="canvas-caption">
-        <span className="tiny-square" />
-        СХЕМА СЦЕНАРИЯ
-        <span className="canvas-count">{flow.nodes.length} блоков</span>
-      </div>
       <div className="add-block-wrap">
         <button
           className="button add-block-button"
@@ -407,9 +412,6 @@ function CanvasInner() {
         )}
       </div>
       <CanvasControls hand={hand} setHand={setHand} />
-      <div className="canvas-hint">
-        Потяните от точки, чтобы соединить блоки
-      </div>
     </div>
   );
 }

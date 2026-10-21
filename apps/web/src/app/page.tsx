@@ -1,5 +1,5 @@
-import { Workspace } from "@/components/workspace";
+import { FlowbotWorkspace } from "@/components/flowbot-workspace";
 
 export default function Page() {
-  return <Workspace />;
+  return <FlowbotWorkspace />;
 }

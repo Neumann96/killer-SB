@@ -10,6 +10,7 @@
   "dependencies": {
     "@fontsource-variable/manrope": "5.3.0",
     "@killer-sb/domain": "workspace:*",
+    "@killer-sb/server": "workspace:*",
     "@xyflow/react": "12.12.0",
     "lucide-react": "1.61.0",
     "next": "16.4.2",

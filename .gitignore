@@ -7,6 +7,10 @@ build/
 .turbo/
 *.tsbuildinfo
 next-env.d.ts
+.flowbot/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 
 # Local configuration and secrets
 .env

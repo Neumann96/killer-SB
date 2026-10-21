@@ -1,0 +1,204 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { randomBytes } from "node:crypto";
+import { demoFlow } from "@killer-sb/domain";
+import { LocalRepository, seal, unseal } from "./index";
+import { LocalEngine } from "./engine";
+import { inspectToken, TelegramClient, TelegramError } from "./telegram";
+
+const TEST_TOKEN = "123456789:TEST_ONLY_NOT_A_REAL_TOKEN_0000000";
+const open: LocalRepository[] = [];
+function setup(transport?: typeof fetch) {
+  const repo = new LocalRepository(":memory:", randomBytes(32));
+  open.push(repo);
+  repo.saveBot("42", "Тестовый бот", "flowbot_test", TEST_TOKEN);
+  repo.activate("42", demoFlow);
+  const sent: { method: string; body: any }[] = [];
+  const fake: typeof fetch = async (input, init) => {
+    sent.push({
+      method: String(input).split("/").at(-1)!,
+      body: JSON.parse(String(init?.body)),
+    });
+    return new Response(
+      JSON.stringify({ ok: true, result: { message_id: 1 } }),
+    );
+  };
+  const engine = new LocalEngine(
+    repo,
+    () => new TelegramClient(TEST_TOKEN, transport ?? fake),
+  );
+  const key = repo.sessionKey("42", 123);
+  return { repo, engine, sent, key, clock: Date.now() + 100000 };
+}
+afterEach(() => {
+  for (const repo of open.splice(0)) repo.db.close();
+});
+const start = (update_id = 1) => ({
+  update_id,
+  message: {
+    message_id: 1,
+    date: Math.floor(Date.now() / 1000),
+    text: "/start",
+    chat: { id: 123, type: "private" },
+    from: { id: 123, first_name: "Алексей" },
+  },
+});
+
+describe("token protection", () => {
+  it("authenticates ciphertext, binds it to a bot and never stores the plaintext token", () => {
+    const key = randomBytes(32),
+      value = seal(TEST_TOKEN, key, "bot:42");
+    expect(value).not.toContain(TEST_TOKEN);
+    expect(unseal(value, key, "bot:42")).toBe(TEST_TOKEN);
+    expect(() => unseal(value, key, "bot:43")).toThrow();
+    expect(() => unseal(value, randomBytes(32), "bot:42")).toThrow();
+    const { repo } = setup();
+    expect(repo.bot("42")!.token).not.toContain(TEST_TOKEN);
+    expect(JSON.stringify(repo.listBots())).not.toContain(TEST_TOKEN);
+  });
+  it("validates a real API-shaped identity and inspects the webhook without switching it", async () => {
+    const calls: string[] = [];
+    const fake: typeof fetch = async (input) => {
+      const method = String(input).split("/").at(-1)!;
+      calls.push(method);
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          result:
+            method === "getMe"
+              ? { id: 42, is_bot: true, first_name: "Бот", username: "test" }
+              : { url: "https://existing.example/hook" },
+        }),
+      );
+    };
+    expect((await inspectToken(TEST_TOKEN, fake)).hasWebhook).toBe(true);
+    expect(calls).toEqual(["getMe", "getWebhookInfo"]);
+  });
+  it("rejects invalid tokens locally and redacts errors from HTTP/network failures", async () => {
+    let called = false;
+    const fake: typeof fetch = async () => {
+      called = true;
+      throw new Error(TEST_TOKEN);
+    };
+    await expect(inspectToken("wrong", fake)).rejects.toThrow("формат");
+    expect(called).toBe(false);
+    await expect(
+      new TelegramClient(TEST_TOKEN, fake).call("getMe"),
+    ).rejects.not.toThrow(TEST_TOKEN);
+    const failure: typeof fetch = async () =>
+      new Response(
+        JSON.stringify({ ok: false, error_code: 401, description: TEST_TOKEN }),
+      );
+    await expect(
+      new TelegramClient(TEST_TOKEN, failure).call("getMe"),
+    ).rejects.toThrow("недействителен");
+  });
+});
+
+describe("durable Telegram path", () => {
+  it("deduplicates updates and callbacks, persists delay and respects /stop", async () => {
+    const { repo, engine, sent, key, clock } = setup();
+    await engine.ingest("42", start());
+    await engine.ingest("42", start());
+    await engine.drainOne(clock);
+    await engine.drainOne(clock + 2000);
+    expect(sent.filter((call) => call.method === "sendMessage")).toHaveLength(
+      1,
+    );
+    const callback =
+      sent[0].body.reply_markup.inline_keyboard[0][0].callback_data;
+    expect(callback.length).toBeLessThanOrEqual(64);
+    const update = {
+      update_id: 2,
+      callback_query: {
+        id: "query-1",
+        data: callback,
+        from: { id: 123 },
+        message: { chat: { id: 123, type: "private" } },
+      },
+    };
+    await engine.ingest("42", update);
+    await engine.ingest("42", { ...update, update_id: 3 });
+    await engine.drainOne(clock + 4000);
+    await engine.drainOne(clock + 6000);
+    expect(sent.filter((call) => call.method === "sendMessage")).toHaveLength(
+      2,
+    );
+    expect(repo.session(key)?.tags).toEqual([]);
+    const delayed = repo.db
+      .prepare("SELECT due FROM jobs WHERE state='pending'")
+      .get() as { due: number };
+    expect(delayed.due).toBeGreaterThan(Date.now() + 29 * 60000);
+    await engine.ingest("42", {
+      ...start(4),
+      message: { ...start().message, text: "/stop" },
+    });
+    await engine.drainOne(clock + 8000);
+    await engine.drainOne(clock + 2000000);
+    expect(repo.session(key)?.stopped).toBe(true);
+    expect(repo.session(key)?.tags).toEqual([]);
+    expect(
+      JSON.stringify(repo.db.prepare("SELECT payload FROM sessions").get()),
+    ).not.toContain("Алексей");
+  });
+  it("reschedules a confirmed 429 and keeps unknown sends from being replayed", async () => {
+    let calls = 0;
+    const limited: typeof fetch = async () => {
+      calls++;
+      return new Response(
+        JSON.stringify(
+          calls === 1
+            ? { ok: false, error_code: 429, parameters: { retry_after: 3 } }
+            : { ok: true, result: {} },
+        ),
+      );
+    };
+    const a = setup(limited);
+    await a.engine.ingest("42", start());
+    await a.engine.drainOne(a.clock);
+    await a.engine.drainOne(a.clock + 2000);
+    expect(
+      a.repo.db.prepare("SELECT state FROM jobs WHERE node_id='welcome'").get()
+        ?.state,
+    ).toBe("pending");
+    await a.engine.drainOne(a.clock + 6000);
+    expect(calls).toBe(2);
+    const broken: typeof fetch = async () => {
+      throw new Error("connection lost");
+    };
+    const b = setup(broken);
+    await b.engine.ingest("42", start());
+    await b.engine.drainOne(b.clock);
+    await b.engine.drainOne(b.clock + 2000);
+    b.engine.recover();
+    expect(
+      b.repo.db.prepare("SELECT state FROM jobs WHERE node_id='welcome'").get()
+        ?.state,
+    ).toBe("unknown");
+    expect(await b.engine.drainOne(b.clock + 999999)).toBe(false);
+  });
+  it("sends a video with caption and keyboard through the matching Telegram method", async () => {
+    const { repo, engine, sent, clock } = setup();
+    const flow = structuredClone(demoFlow);
+    flow.nodes[1].attachment = {
+      kind: "video",
+      url: "https://example.com/lesson.mp4",
+    };
+    repo.activate("42", flow);
+    await engine.ingest("42", start());
+    await engine.drainOne(clock);
+    await engine.drainOne(clock + 2000);
+    expect(sent[0].method).toBe("sendVideo");
+    expect(sent[0].body.video).toBe("https://example.com/lesson.mp4");
+    expect(sent[0].body.caption).toContain("Алексей");
+    expect(sent[0].body.reply_markup.inline_keyboard).toHaveLength(2);
+  });
+  it("shares per-chat/per-bot budgets and allows only one local worker lease", () => {
+    const { repo, key } = setup();
+    expect(repo.lease("a")).toBe(true);
+    expect(repo.lease("b")).toBe(false);
+    const now = Date.now();
+    expect(repo.reserve("42", key, now)).toBe(now);
+    expect(repo.reserve("42", key, now + 60)).toBe(now + 1100);
+    expect(repo.reserve("42", "another-chat", now + 60)).toBe(now + 60);
+  });
+});

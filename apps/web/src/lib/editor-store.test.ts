@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { demoFlow } from "@killer-sb/domain";
-import { useEditor } from "./editor-store";
+import { useEditor, serializeWorkspace } from "./editor-store";
 
 beforeEach(() =>
   useEditor.setState({
     flow: structuredClone(demoFlow),
+    sheets: [
+      { id: demoFlow.id, flow: structuredClone(demoFlow), publication: null },
+    ],
+    activeSheetId: demoFlow.id,
     publication: null,
     selectedId: "welcome",
     history: [],

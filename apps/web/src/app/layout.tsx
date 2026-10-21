@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import "@fontsource-variable/manrope";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
+import "./flowbot.css";
 
 export const metadata: Metadata = {
-  title: "Конструктор · killer-SB",
-  description: "Локальный прототип редактора Telegram-воронок.",
+  title: "flowbot — конструктор воронок",
+  description: "Конструктор воронок и сообщений в Telegram.",
 };
 
 export default function RootLayout({

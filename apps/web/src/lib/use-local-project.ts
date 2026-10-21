@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { STORAGE_KEY, useEditor } from "./editor-store";
+import { STORAGE_KEY, serializeWorkspace, useEditor } from "./editor-store";
 
 export function useLocalProject() {
   useEffect(() => {
@@ -18,11 +18,7 @@ export function useLocalProject() {
       try {
         localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({
-            schemaVersion: 1,
-            flow: state.flow,
-            publication: state.publication,
-          }),
+          JSON.stringify(serializeWorkspace(state)),
         );
         state.setSaveStatus("saved");
       } catch {
@@ -32,7 +28,8 @@ export function useLocalProject() {
     const unsubscribe = useEditor.subscribe((state, previous) => {
       if (
         state.flow === previous.flow &&
-        state.publication === previous.publication
+        state.publication === previous.publication &&
+        state.activeSheetId === previous.activeSheetId
       )
         return;
       clearTimeout(timeout);
@@ -71,5 +68,5 @@ export function useLocalProject() {
       window.removeEventListener("beforeunload", onUnload);
       window.removeEventListener("pagehide", save);
     };
-  }, []);
+  }, [useEditor]);
 }

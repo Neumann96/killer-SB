@@ -1,0 +1,467 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Copy,
+  File,
+  Image,
+  Music2,
+  Plus,
+  Trash2,
+  Type,
+  Video,
+  X,
+} from "lucide-react";
+import { kindLabels, outputHandles, type Block } from "@killer-sb/domain";
+import { useEditor } from "@/lib/editor-store";
+import { defaultAccents, IconButton } from "./ui";
+import { kindIcons } from "./flow-canvas";
+
+function Section({
+  title,
+  children,
+  open = false,
+  count,
+}: {
+  title: string;
+  children: ReactNode;
+  open?: boolean;
+  count?: number;
+}) {
+  return (
+    <details className="block-section" open={open}>
+      <summary>
+        <span>{title}</span>
+        {count !== undefined && <small>{count}</small>}
+        <ChevronDown size={15} />
+      </summary>
+      <div className="block-section-body">{children}</div>
+    </details>
+  );
+}
+
+function Transition({ block, handle }: { block: Block; handle: string }) {
+  const nodes = useEditor((s) => s.flow.nodes);
+  const edge = useEditor((s) =>
+    s.flow.edges.find(
+      (e) => e.source === block.id && e.sourceHandle === handle,
+    ),
+  );
+  const label =
+    handle === "next"
+      ? "Следующий блок"
+      : block.kind === "condition"
+        ? handle === "yes"
+          ? "Да"
+          : "Нет"
+        : (block.buttons.find((b) => b.id === handle)?.label ?? handle);
+  return (
+    <div className="transition-field">
+      <label htmlFor={`next-${handle}`}>{label}</label>
+      <div className="transition-row">
+        <select
+          id={`next-${handle}`}
+          value={edge?.target ?? ""}
+          onChange={(e) =>
+            e.target.value
+              ? useEditor.getState().connect(block.id, e.target.value, handle)
+              : edge && useEditor.getState().disconnect([edge.id])
+          }
+        >
+          <option value="">
+            {handle === "next" && block.kind !== "start"
+              ? "Завершить ветку"
+              : "Выберите блок"}
+          </option>
+          {nodes
+            .filter((n) => n.id !== block.id && n.kind !== "start")
+            .map((n) => (
+              <option value={n.id} key={n.id}>
+                {n.title}
+              </option>
+            ))}
+        </select>
+        <IconButton
+          label={edge ? `Открыть блок: ${label}` : `Создать блок: ${label}`}
+          onClick={() =>
+            edge
+              ? useEditor.getState().select(edge.target)
+              : useEditor
+                  .getState()
+                  .addBlock("message", undefined, block.id, handle)
+          }
+        >
+          {edge ? <ArrowRight size={16} /> : <Plus size={16} />}
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+export function BlockEditor() {
+  const block = useEditor((s) =>
+    s.flow.nodes.find((n) => n.id === s.selectedId),
+  );
+  const update = useEditor((s) => s.updateBlock);
+  const [width, setWidth] = useState(420);
+  const drag = useRef<{ x: number; width: number } | null>(null);
+  const bounds = () => ({
+    min: Math.min(300, window.innerWidth - 76),
+    max: Math.max(
+      300,
+      Math.min(
+        800,
+        window.innerWidth < 900
+          ? window.innerWidth - 64
+          : window.innerWidth - 320,
+      ),
+    ),
+  });
+  const clamp = (value: number) => {
+    const b = bounds();
+    return Math.max(b.min, Math.min(b.max, value));
+  };
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("flowbot:panel-width"));
+      setWidth(clamp(saved || 420));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      if (drag.current)
+        setWidth(clamp(drag.current.width + drag.current.x - e.clientX));
+    };
+    const up = () => {
+      if (!drag.current) return;
+      drag.current = null;
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      setWidth((value) => {
+        try {
+          localStorage.setItem("flowbot:panel-width", String(value));
+        } catch {}
+        return value;
+      });
+    };
+    const resize = () => setWidth((value) => clamp(value));
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("resize", resize);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+    };
+  }, []);
+  if (!block) return null;
+  const Icon = kindIcons[block.kind];
+  const accent = block.accent ?? defaultAccents[block.kind];
+  const media = [
+    { kind: "image", label: "Фото", icon: Image },
+    { kind: "video", label: "Видео", icon: Video },
+    { kind: "audio", label: "Аудио", icon: Music2 },
+    { kind: "file", label: "Файл", icon: File },
+  ] as const;
+  return (
+    <aside
+      className="block-editor"
+      style={{ width, flexBasis: width }}
+      aria-label="Редактор блока"
+    >
+      <div
+        className="panel-resize-handle"
+        role="separator"
+        aria-label="Ширина настроек блока"
+        aria-orientation="vertical"
+        aria-valuemin={300}
+        aria-valuemax={800}
+        aria-valuenow={width}
+        tabIndex={0}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, width };
+          document.body.style.cursor = "col-resize";
+          document.body.style.userSelect = "none";
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            const next = clamp(width + (e.key === "ArrowLeft" ? 24 : -24));
+            setWidth(next);
+            try {
+              localStorage.setItem("flowbot:panel-width", String(next));
+            } catch {}
+          }
+        }}
+      />
+      <div className="block-editor-top">
+        <span className={`block-icon accent-${accent}`}>
+          <Icon size={17} />
+        </span>
+        <span>{kindLabels[block.kind]}</span>
+        <div className="block-editor-actions">
+          <IconButton
+            label="Копировать блок"
+            disabled={block.kind === "start"}
+            onClick={() => useEditor.getState().duplicate(block.id)}
+          >
+            <Copy size={16} />
+          </IconButton>
+          <IconButton
+            label="Удалить блок"
+            disabled={block.kind === "start"}
+            onClick={() => useEditor.getState().remove(block.id)}
+          >
+            <Trash2 size={16} />
+          </IconButton>
+          <IconButton
+            label="Закрыть настройки блока"
+            onClick={() => useEditor.getState().select(null)}
+          >
+            <X size={18} />
+          </IconButton>
+        </div>
+      </div>
+      <div className="block-name-field">
+        <input
+          aria-label="Название блока"
+          maxLength={100}
+          value={block.title}
+          onChange={(e) => update(block.id, { title: e.target.value })}
+        />
+      </div>
+      <div className="block-editor-scroll" key={block.id}>
+        {block.kind === "start" && (
+          <Section title="Условие запуска" open>
+            <label className="editor-label" htmlFor="start-command">
+              Команда
+            </label>
+            <input
+              id="start-command"
+              value={block.text}
+              maxLength={100}
+              onChange={(e) => update(block.id, { text: e.target.value })}
+            />
+            <p className="editor-help">Например, /start или /lesson.</p>
+          </Section>
+        )}
+        {block.kind === "message" && (
+          <>
+            <Section title="Текст" open>
+              <div className="message-input">
+                <textarea
+                  aria-label="Текст сообщения"
+                  rows={7}
+                  maxLength={block.attachment ? 1024 : 4096}
+                  value={block.text}
+                  placeholder="Введите текст сообщения"
+                  onChange={(e) => update(block.id, { text: e.target.value })}
+                />
+                <div className="message-input-footer">
+                  <button
+                    onClick={() =>
+                      update(block.id, { text: `${block.text}{first_name}` })
+                    }
+                  >
+                    <Type size={13} />
+                    Вставить имя
+                  </button>
+                  <span>
+                    {block.text.length} / {block.attachment ? 1024 : 4096}
+                  </span>
+                </div>
+              </div>
+            </Section>
+            <Section title="Вложение" open={Boolean(block.attachment)}>
+              <div className="attachment-types">
+                {media.map((item) => (
+                  <button
+                    key={item.kind}
+                    className={
+                      block.attachment?.kind === item.kind ? "active" : ""
+                    }
+                    aria-pressed={block.attachment?.kind === item.kind}
+                    onClick={() =>
+                      update(block.id, {
+                        attachment: {
+                          kind: item.kind,
+                          url: block.attachment?.url ?? "",
+                        },
+                      })
+                    }
+                  >
+                    <item.icon size={18} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+              {block.attachment && (
+                <div className="attachment-input">
+                  <label className="editor-label" htmlFor="attachment-url">
+                    Ссылка на{" "}
+                    {
+                      {
+                        image: "изображение",
+                        video: "видео",
+                        audio: "аудио",
+                        file: "файл",
+                      }[block.attachment.kind]
+                    }
+                  </label>
+                  <input
+                    id="attachment-url"
+                    type="url"
+                    value={block.attachment.url}
+                    placeholder="https://…"
+                    maxLength={2048}
+                    onChange={(e) =>
+                      update(block.id, {
+                        attachment: {
+                          ...block.attachment!,
+                          url: e.target.value,
+                        },
+                      })
+                    }
+                  />
+                  <button
+                    className="text-button"
+                    onClick={() => update(block.id, { attachment: null })}
+                  >
+                    <Trash2 size={13} />
+                    Убрать вложение
+                  </button>
+                </div>
+              )}
+            </Section>
+            <Section
+              title="Кнопки"
+              count={block.buttons.length}
+              open={block.buttons.length > 0}
+            >
+              {block.buttons.map((button, i) => (
+                <div className="button-editor" key={button.id}>
+                  <input
+                    aria-label={`Текст кнопки ${i + 1}`}
+                    maxLength={64}
+                    value={button.label}
+                    onChange={(e) =>
+                      update(block.id, {
+                        buttons: block.buttons.map((b) =>
+                          b.id === button.id
+                            ? { ...b, label: e.target.value }
+                            : b,
+                        ),
+                      })
+                    }
+                  />
+                  <IconButton
+                    label={`Удалить кнопку ${i + 1}`}
+                    onClick={() =>
+                      update(block.id, {
+                        buttons: block.buttons.filter(
+                          (b) => b.id !== button.id,
+                        ),
+                      })
+                    }
+                  >
+                    <X size={14} />
+                  </IconButton>
+                </div>
+              ))}
+              <button
+                className="add-button-row"
+                disabled={block.buttons.length >= 8}
+                onClick={() =>
+                  update(block.id, {
+                    buttons: [
+                      ...block.buttons,
+                      { id: crypto.randomUUID(), label: "Новая кнопка" },
+                    ],
+                  })
+                }
+              >
+                <Plus size={15} />
+                Добавить кнопку
+              </button>
+            </Section>
+          </>
+        )}
+        {block.kind === "delay" && (
+          <Section title="Задержка" open>
+            <label htmlFor="delay-minutes" className="editor-label">
+              Время ожидания, минут
+            </label>
+            <input
+              id="delay-minutes"
+              type="number"
+              min={1}
+              max={10080}
+              value={block.delayMinutes}
+              onChange={(e) =>
+                update(block.id, {
+                  delayMinutes: Math.max(
+                    1,
+                    Math.min(10080, Number(e.target.value) || 1),
+                  ),
+                })
+              }
+            />
+          </Section>
+        )}
+        {(block.kind === "action" || block.kind === "condition") && (
+          <Section
+            title={block.kind === "action" ? "Действие" : "Условие"}
+            open
+          >
+            <label htmlFor="block-tag" className="editor-label">
+              {block.kind === "action" ? "Добавить метку" : "Проверить метку"}
+            </label>
+            <input
+              id="block-tag"
+              maxLength={80}
+              value={block.tag}
+              onChange={(e) => update(block.id, { tag: e.target.value })}
+            />
+          </Section>
+        )}
+        <Section title="Переходы">
+          {outputHandles(block).map((handle) => (
+            <Transition key={handle} block={block} handle={handle} />
+          ))}
+        </Section>
+        <Section title="Цвет блока">
+          <div className="accent-swatches">
+            {(["rose", "violet", "mint", "amber", "slate"] as const).map(
+              (color) => (
+                <button
+                  key={color}
+                  className={`accent-swatch swatch-${color} ${accent === color ? "active" : ""}`}
+                  aria-label={`Акцент: ${{ rose: "розовый", violet: "лиловый", mint: "мятный", amber: "янтарный", slate: "графитовый" }[color]}`}
+                  aria-pressed={accent === color}
+                  onClick={() => update(block.id, { accent: color })}
+                >
+                  {accent === color && <Check size={12} />}
+                </button>
+              ),
+            )}
+          </div>
+        </Section>
+      </div>
+      <div className="block-editor-footer">
+        <button
+          className="button button-dark"
+          onClick={() => useEditor.getState().select(null)}
+        >
+          Готово
+        </button>
+      </div>
+    </aside>
+  );
+}

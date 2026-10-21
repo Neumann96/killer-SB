@@ -1,0 +1,17 @@
+{
+  "name": "@killer-sb/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@killer-sb/server": "workspace:*",
+    "@killer-sb/domain": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.8",
+    "typescript": "5.9.3"
+  }
+}

@@ -10,6 +10,22 @@ import {
 import { continueSimulation, startSimulation } from "./simulation";
 
 describe("publication boundary", () => {
+  it("accepts media-only messages and rejects oversized captions and non-HTTPS media", () => {
+    const flow = structuredClone(demoFlow);
+    const node = flow.nodes[1];
+    node.text = "";
+    node.attachment = { kind: "video", url: "https://example.com/video.mp4" };
+    expect(validateFlow(flow)).toEqual([]);
+    node.text = "x".repeat(1025);
+    expect(
+      validateFlow(flow).some((issue) => issue.message.includes("1024")),
+    ).toBe(true);
+    node.text = "";
+    node.attachment.url = "file:///private/video.mp4";
+    expect(
+      validateFlow(flow).some((issue) => issue.message.includes("HTTPS")),
+    ).toBe(true);
+  });
   it("accepts the complete demo and follows button IDs independently of labels", () => {
     const flow = structuredClone(demoFlow);
     flow.nodes.find((node) => node.id === "welcome")!.buttons[0].label =
@@ -25,7 +41,11 @@ describe("publication boundary", () => {
       true,
     );
     expect(() => publishFlow(flow, null)).toThrow();
-    expect(validateFlow(flow).some((issue) => issue.message.includes('кнопку «Узнать стоимость»'))).toBe(true);
+    expect(
+      validateFlow(flow).some((issue) =>
+        issue.message.includes("кнопку «Узнать стоимость»"),
+      ),
+    ).toBe(true);
   });
   it("rejects dangling targets and ambiguous outputs", () => {
     const flow = structuredClone(demoFlow);

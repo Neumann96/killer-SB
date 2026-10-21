@@ -1,9 +1,10 @@
-import { nextBlock, type Flow } from "./index";
+import { nextBlock, type Flow, type Block } from "./index";
 
 export type SimulationEntry = {
   type: "message" | "system" | "user";
   text: string;
   nodeId?: string;
+  attachment?: Block["attachment"];
 };
 export type Simulation = {
   entries: SimulationEntry[];
@@ -33,6 +34,7 @@ function walk(
       state.entries.push({
         type: "message",
         nodeId: node.id,
+        attachment: node.attachment,
         text: node.text
           .replaceAll("{first_name}", "Александр")
           .replaceAll("{username}", "alex_demo"),

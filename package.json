@@ -3,14 +3,17 @@
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @killer-sb/web dev",
+    "dev": "node scripts/run.mjs",
     "build": "pnpm --filter @killer-sb/web build",
-    "start": "pnpm --filter @killer-sb/web start",
-    "typecheck": "pnpm --filter @killer-sb/web typecheck",
+    "start": "node scripts/run.mjs production",
+    "typecheck": "pnpm --filter @killer-sb/web typecheck && pnpm --filter @killer-sb/worker typecheck",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "tsx": "4.23.15"
   },
   "devDependencies": {
     "typescript": "5.9.3",
