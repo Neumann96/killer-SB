@@ -63,6 +63,7 @@ pnpm start
 - [EDITOR_MVP.md](docs/EDITOR_MVP.md) — UX и план измерений.
 - [PROTOTYPE_QA.md](docs/PROTOTYPE_QA.md) — выполненные проверки и ограничения.
 - [LOCAL_TELEGRAM.md](docs/LOCAL_TELEGRAM.md) — фактическое локальное исполнение.
+- [COLLABORATION.md](docs/COLLABORATION.md) — согласованная модель совместного редактора; реализация впереди.
 - [TELEGRAM_DELIVERY.md](docs/TELEGRAM_DELIVERY.md) — правила Telegram и план больших кампаний.
 
 Следующий шаг — отзыв основателя и живой ограниченный тест своего бота. Затем измерения редактора, производственное хранение/авторизация и кампании. Отчёты, интеграции и миграция больших баз отложены.
