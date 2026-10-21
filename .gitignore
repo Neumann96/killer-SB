@@ -6,6 +6,7 @@ dist/
 build/
 .turbo/
 *.tsbuildinfo
+next-env.d.ts
 
 # Local configuration and secrets
 .env

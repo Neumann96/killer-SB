@@ -1,0 +1,307 @@
+import { z } from "zod";
+
+export const blockKindSchema = z.enum([
+  "start",
+  "message",
+  "condition",
+  "delay",
+  "action",
+]);
+export type BlockKind = z.infer<typeof blockKindSchema>;
+export const blockSchema = z.object({
+  id: z.string().min(1),
+  kind: blockKindSchema,
+  accent: z.enum(["rose", "violet", "mint", "amber", "slate"]).optional(),
+  position: z.object({ x: z.number().finite(), y: z.number().finite() }),
+  title: z.string().max(100),
+  text: z.string().max(4096),
+  buttons: z
+    .array(z.object({ id: z.string().min(1), label: z.string().max(64) }))
+    .max(8),
+  delayMinutes: z.number().int().min(1).max(10080),
+  tag: z.string().max(80),
+});
+export type Block = z.infer<typeof blockSchema>;
+export const flowSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: z.string().min(1),
+  title: z.string().min(1).max(100),
+  nodes: z.array(blockSchema).max(2000),
+  edges: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        source: z.string(),
+        target: z.string(),
+        sourceHandle: z.string(),
+      }),
+    )
+    .max(6000),
+});
+export type Flow = z.infer<typeof flowSchema>;
+export type FlowEdge = Flow["edges"][number];
+export const publicationSchema = z.object({
+  number: z.number().int().positive(),
+  createdAt: z.string().datetime(),
+  flow: flowSchema,
+});
+export type Publication = z.infer<typeof publicationSchema>;
+export const savedProjectSchema = z.object({
+  schemaVersion: z.literal(1),
+  flow: flowSchema,
+  publication: publicationSchema.nullable(),
+});
+
+export const kindLabels: Record<BlockKind, string> = {
+  start: "Старт",
+  message: "Сообщение",
+  condition: "Условие",
+  delay: "Задержка",
+  action: "Действие",
+};
+
+export function createBlock(
+  kind: BlockKind,
+  id: string,
+  position: Block["position"],
+): Block {
+  return {
+    id,
+    kind,
+    position,
+    title: kind === "message" ? "Новое сообщение" : kindLabels[kind],
+    text:
+      kind === "start"
+        ? "/start"
+        : kind === "message"
+          ? "Текст вашего сообщения"
+          : "",
+    buttons: [],
+    delayMinutes: 30,
+    tag: kind === "action" || kind === "condition" ? "интерес" : "",
+  };
+}
+
+export const demoFlow: Flow = {
+  schemaVersion: 1,
+  id: "welcome-flow",
+  title: "Знакомство с продуктом",
+  nodes: [
+    {
+      ...createBlock("start", "start", { x: 0, y: 210 }),
+      title: "Вход в воронку",
+      text: "/start",
+    },
+    {
+      ...createBlock("message", "welcome", { x: 270, y: 135 }),
+      title: "Первое знакомство",
+      text: "Привет, {first_name}!\n\nЗдорово, что ты с нами. Здесь поможем выбрать подходящий формат обучения.\n\nС чего начнём?",
+      buttons: [
+        { id: "courses", label: "Посмотреть программы" },
+        { id: "price", label: "Узнать стоимость" },
+      ],
+    },
+    {
+      ...createBlock("message", "courses", { x: 650, y: 0 }),
+      title: "Знакомим с программами",
+      text: "Обучение в удобном темпе, практика и поддержка куратора.\n\nСкоро расскажем о каждой программе подробнее.",
+    },
+    {
+      ...createBlock("message", "price", { x: 650, y: 365 }),
+      title: "Рассказываем о стоимости",
+      text: "Стоимость зависит от программы и формата. Оставим твою заявку — поможем подобрать подходящий вариант.",
+    },
+    {
+      ...createBlock("delay", "delay", { x: 1020, y: 40 }),
+      title: "Дать время подумать",
+      delayMinutes: 30,
+    },
+    {
+      ...createBlock("action", "tag", { x: 1020, y: 385 }),
+      title: "Отметить интерес",
+      tag: "интерес к обучению",
+    },
+  ],
+  edges: [
+    { id: "e-start", source: "start", target: "welcome", sourceHandle: "next" },
+    {
+      id: "e-courses",
+      source: "welcome",
+      target: "courses",
+      sourceHandle: "courses",
+    },
+    {
+      id: "e-price",
+      source: "welcome",
+      target: "price",
+      sourceHandle: "price",
+    },
+    { id: "e-delay", source: "courses", target: "delay", sourceHandle: "next" },
+    { id: "e-tag", source: "delay", target: "tag", sourceHandle: "next" },
+    { id: "e-price-tag", source: "price", target: "tag", sourceHandle: "next" },
+  ],
+};
+
+export function outputHandles(block: Block): string[] {
+  if (block.kind === "message" && block.buttons.length)
+    return block.buttons.map((button) => button.id);
+  if (block.kind === "condition") return ["yes", "no"];
+  return ["next"];
+}
+
+export type ValidationIssue = { nodeId?: string; message: string };
+
+export function validateFlow(flow: Flow): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const parsed = flowSchema.safeParse(flow);
+  if (!parsed.success)
+    return [
+      {
+        message:
+          "Не удалось прочитать структуру сценария. Проверьте поля блоков.",
+      },
+    ];
+  const starts = flow.nodes.filter((node) => node.kind === "start");
+  if (starts.length !== 1)
+    issues.push({
+      message: "В сценарии должен быть ровно один стартовый блок.",
+    });
+  const ids = new Set<string>();
+  const edgeIds = new Set<string>();
+  const outputs = new Set<string>();
+  for (const node of flow.nodes) {
+    if (ids.has(node.id))
+      issues.push({
+        nodeId: node.id,
+        message: "Повторяется идентификатор блока.",
+      });
+    ids.add(node.id);
+    if (!node.title.trim())
+      issues.push({ nodeId: node.id, message: "Укажите название блока." });
+    if (
+      (node.kind === "message" || node.kind === "start") &&
+      !node.text.trim()
+    ) {
+      issues.push({
+        nodeId: node.id,
+        message: `«${node.title}»: добавьте ${node.kind === "start" ? "команду входа" : "текст сообщения"}.`,
+      });
+    }
+    if (
+      (node.kind === "condition" || node.kind === "action") &&
+      !node.tag.trim()
+    ) {
+      issues.push({
+        nodeId: node.id,
+        message: `«${node.title}»: укажите метку.`,
+      });
+    }
+    const buttonIds = new Set<string>();
+    for (const button of node.buttons) {
+      if (buttonIds.has(button.id))
+        issues.push({
+          nodeId: node.id,
+          message: "Повторяется идентификатор кнопки.",
+        });
+      buttonIds.add(button.id);
+      if (!button.label.trim())
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: подпишите кнопку.`,
+        });
+    }
+  }
+  for (const edge of flow.edges) {
+    const source = flow.nodes.find((node) => node.id === edge.source);
+    const target = flow.nodes.find((node) => node.id === edge.target);
+    if (edgeIds.has(edge.id))
+      issues.push({ message: "Повторяется идентификатор перехода." });
+    edgeIds.add(edge.id);
+    if (!source || !target) {
+      issues.push({ message: "Есть переход к удалённому блоку." });
+      continue;
+    }
+    if (target.kind === "start")
+      issues.push({
+        nodeId: target.id,
+        message: "Переход не может возвращаться в стартовый блок.",
+      });
+    if (!outputHandles(source).includes(edge.sourceHandle))
+      issues.push({
+        nodeId: source.id,
+        message: "Переход привязан к удалённой кнопке.",
+      });
+    const key = `${edge.source}:${edge.sourceHandle}`;
+    if (outputs.has(key))
+      issues.push({
+        nodeId: source.id,
+        message: "У одного выхода может быть только один следующий блок.",
+      });
+    outputs.add(key);
+  }
+  for (const node of flow.nodes) {
+    const required =
+      node.kind === "start" ||
+      node.kind === "condition" ||
+      (node.kind === "message" && node.buttons.length > 0);
+    if (required)
+      for (const handle of outputHandles(node)) {
+        if (!outputs.has(`${node.id}:${handle}`)) {
+          const outlet = handle === "next"
+            ? "выход"
+            : node.kind === "condition"
+              ? `ветку «${handle === "yes" ? "Да" : "Нет"}»`
+              : `кнопку «${node.buttons.find((button) => button.id === handle)?.label ?? handle}»`;
+          issues.push({
+            nodeId: node.id,
+            message: `«${node.title}»: соедините ${outlet} со следующим блоком.`,
+          });
+        }
+      }
+  }
+  if (starts.length === 1) {
+    const reachable = new Set<string>();
+    const pending = [starts[0].id];
+    while (pending.length) {
+      const id = pending.pop()!;
+      if (reachable.has(id)) continue;
+      reachable.add(id);
+      for (const edge of flow.edges)
+        if (edge.source === id) pending.push(edge.target);
+    }
+    for (const node of flow.nodes)
+      if (!reachable.has(node.id)) {
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: блок не связан со стартом.`,
+        });
+      }
+  }
+  return issues;
+}
+
+export function nextBlock(
+  flow: Flow,
+  nodeId: string,
+  handle = "next",
+): Block | undefined {
+  const edge = flow.edges.find(
+    (item) => item.source === nodeId && item.sourceHandle === handle,
+  );
+  return edge ? flow.nodes.find((node) => node.id === edge.target) : undefined;
+}
+
+export function publishFlow(
+  flow: Flow,
+  previous: Publication | null,
+  now = new Date(),
+): Publication {
+  const issues = validateFlow(flow);
+  if (issues.length)
+    throw new Error(issues.map((issue) => issue.message).join("\n"));
+  return {
+    number: (previous?.number ?? 0) + 1,
+    createdAt: now.toISOString(),
+    flow: structuredClone(flow),
+  };
+}

@@ -1,0 +1,423 @@
+"use client";
+
+import { memo, useCallback, useMemo, useRef, useState } from "react";
+import {
+  Background,
+  BackgroundVariant,
+  Handle,
+  MarkerType,
+  MiniMap,
+  Position,
+  ReactFlow,
+  ReactFlowProvider,
+  useReactFlow,
+  useViewport,
+  type Node,
+  type NodeProps,
+  type NodeChange,
+  type EdgeChange,
+} from "@xyflow/react";
+import {
+  ArrowRight,
+  Clock3,
+  Flag,
+  GitBranch,
+  Hand,
+  Maximize,
+  MessageSquare,
+  Minus,
+  MousePointer2,
+  Plus,
+  Tag,
+  X,
+} from "lucide-react";
+import { kindLabels, type Block, type BlockKind } from "@killer-sb/domain";
+import { useEditor } from "@/lib/editor-store";
+import { defaultAccents, IconButton } from "./ui";
+
+export const kindIcons = {
+  start: Flag,
+  message: MessageSquare,
+  condition: GitBranch,
+  delay: Clock3,
+  action: Tag,
+};
+type CanvasNode = Node<{ block: Block }, "block">;
+
+const FlowCard = memo(function FlowCard({
+  data,
+  selected,
+}: NodeProps<CanvasNode>) {
+  const { block } = data;
+  const Icon = kindIcons[block.kind];
+  const addBlock = useEditor((state) => state.addBlock);
+  return (
+    <article
+      className={`flow-card accent-${block.accent ?? defaultAccents[block.kind]} ${selected ? "is-selected" : ""} kind-${block.kind}`}
+    >
+      {block.kind !== "start" && (
+        <Handle type="target" position={Position.Left} id="in" />
+      )}
+      <header className="flow-card-heading">
+        <span className="block-icon">
+          <Icon size={15} strokeWidth={1.8} />
+        </span>
+        <span>{kindLabels[block.kind]}</span>
+        <span className="node-dot" />
+      </header>
+      <div className="flow-card-body">
+        <h3>{block.title}</h3>
+        {(block.kind === "message" || block.kind === "start") && (
+          <p className={block.kind === "start" ? "command" : ""}>
+            {block.text || "Добавьте текст сообщения"}
+          </p>
+        )}
+        {block.kind === "delay" && (
+          <div className="node-value">
+            <Clock3 size={15} />
+            <strong>{block.delayMinutes}</strong> минут
+          </div>
+        )}
+        {block.kind === "action" && (
+          <>
+            <p className="node-caption">Добавить метку</p>
+            <span className="tag-value">
+              <Tag size={12} />
+              {block.tag || "Без метки"}
+            </span>
+          </>
+        )}
+        {block.kind === "condition" && (
+          <>
+            <p className="node-caption">У подписчика есть метка</p>
+            <span className="tag-value">{block.tag || "Выберите метку"}</span>
+          </>
+        )}
+      </div>
+      {block.kind === "message" && block.buttons.length > 0 ? (
+        <div className="node-buttons">
+          {block.buttons.map((button) => (
+            <div className="node-button" key={button.id}>
+              <span>{button.label || "Без названия"}</span>
+              <ArrowRight size={13} />
+              <Handle type="source" position={Position.Right} id={button.id} />
+            </div>
+          ))}
+        </div>
+      ) : block.kind === "condition" ? (
+        <div className="node-buttons">
+          {[
+            ["yes", "Да, есть"],
+            ["no", "Нет метки"],
+          ].map(([id, label]) => (
+            <div className="node-button" key={id}>
+              <span>{label}</span>
+              <ArrowRight size={13} />
+              <Handle type="source" position={Position.Right} id={id} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Handle type="source" position={Position.Right} id="next" />
+      )}
+      {block.kind !== "start" &&
+        !(block.kind === "message" && block.buttons.length) &&
+        block.kind !== "condition" && (
+          <button
+            type="button"
+            className="node-add nodrag nopan"
+            aria-label={`Добавить сообщение после «${block.title}»`}
+            title="Добавить следующее сообщение"
+            onClick={(event) => {
+              event.stopPropagation();
+              addBlock("message", undefined, block.id);
+            }}
+          >
+            <Plus size={12} />
+          </button>
+        )}
+    </article>
+  );
+});
+
+const nodeTypes = { block: FlowCard };
+const nodeDataCache = new WeakMap<Block, CanvasNode["data"]>();
+
+function getNodeData(block: Block): CanvasNode["data"] {
+  // Keep unchanged data stable so memoized cards survive edits to another block.
+  let data = nodeDataCache.get(block);
+  if (!data) {
+    data = { block };
+    nodeDataCache.set(block, data);
+  }
+  return data;
+}
+const edgeDefaults = {
+  type: "smoothstep",
+  style: { stroke: "#bfc1c8", strokeWidth: 1.5 },
+  markerEnd: {
+    type: MarkerType.ArrowClosed,
+    color: "#bfc1c8",
+    width: 16,
+    height: 16,
+  },
+};
+const fitOptions = { padding: 0.12, duration: 250 };
+
+function CanvasControls({
+  hand,
+  setHand,
+}: {
+  hand: boolean;
+  setHand: (value: boolean) => void;
+}) {
+  const { fitView, zoomIn, zoomOut } = useReactFlow();
+  const { zoom } = useViewport();
+  return (
+    <div className="canvas-controls">
+      <div className="control-group">
+        <button
+          className={!hand ? "active" : ""}
+          title="Выбор блоков"
+          aria-label="Выбор блоков"
+          aria-pressed={!hand}
+          onClick={() => setHand(false)}
+        >
+          <MousePointer2 size={16} />
+        </button>
+        <button
+          className={hand ? "active" : ""}
+          title="Перемещение канвы"
+          aria-label="Перемещение канвы"
+          aria-pressed={hand}
+          onClick={() => setHand(true)}
+        >
+          <Hand size={16} />
+        </button>
+      </div>
+      <div className="control-group">
+        <IconButton
+          label="Уменьшить"
+          onClick={() => zoomOut({ duration: 180 })}
+        >
+          <Minus size={16} />
+        </IconButton>
+        <span className="zoom-label">{Math.round(zoom * 100)}%</span>
+        <IconButton label="Увеличить" onClick={() => zoomIn({ duration: 180 })}>
+          <Plus size={16} />
+        </IconButton>
+        <span className="control-divider" />
+        <IconButton
+          label="Показать всю схему"
+          onClick={() => fitView(fitOptions)}
+        >
+          <Maximize size={16} />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+function CanvasInner() {
+  const flow = useEditor((state) => state.flow);
+  const selectedId = useEditor((state) => state.selectedId);
+  const select = useEditor((state) => state.select);
+  const [palette, setPalette] = useState(false);
+  const [hand, setHand] = useState(false);
+  const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
+  const ref = useRef<HTMLDivElement>(null);
+  const { screenToFlowPosition, setCenter } = useReactFlow();
+  const nodes = useMemo(
+    () =>
+      flow.nodes.map(
+        (block): CanvasNode => ({
+          id: block.id,
+          type: "block",
+          position: block.position,
+          data: getNodeData(block),
+          selected: block.id === selectedId,
+          deletable: block.kind !== "start",
+        }),
+      ),
+    [flow.nodes, selectedId],
+  );
+  const edges = useMemo(
+    () =>
+      flow.edges.map((edge) => ({
+        ...edge,
+        selected: selectedEdges.includes(edge.id),
+      })),
+    [flow.edges, selectedEdges],
+  );
+  const onNodesChange = useCallback((changes: NodeChange<CanvasNode>[]) => {
+    const positions = changes.flatMap((change) =>
+      change.type === "position" && change.position
+        ? [{ id: change.id, ...change.position }]
+        : [],
+    );
+    if (positions.length) useEditor.getState().move(positions);
+    for (const change of changes)
+      if (change.type === "remove") useEditor.getState().remove(change.id);
+  }, []);
+  const onEdgesChange = useCallback((changes: EdgeChange[]) => {
+    const removed = changes
+      .filter((change) => change.type === "remove")
+      .map((change) => change.id);
+    if (removed.length) useEditor.getState().disconnect(removed);
+    setSelectedEdges((current) => {
+      let next = current;
+      for (const change of changes)
+        if (change.type === "select")
+          next = change.selected
+            ? [...next.filter((id) => id !== change.id), change.id]
+            : next.filter((id) => id !== change.id);
+      return next;
+    });
+  }, []);
+  function add(kind: BlockKind) {
+    const bounds = ref.current?.getBoundingClientRect();
+    const position = screenToFlowPosition({
+      x: (bounds?.left ?? 0) + (bounds?.width ?? 800) / 2 - 110,
+      y: (bounds?.top ?? 0) + 180,
+    });
+    useEditor.getState().addBlock(kind, position);
+    setPalette(false);
+    setCenter(position.x + 132, position.y + 110, {
+      zoom: 0.85,
+      duration: 220,
+    });
+  }
+  return (
+    <div className="canvas" ref={ref}>
+      <ReactFlow<CanvasNode>
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        defaultEdgeOptions={edgeDefaults}
+        onInit={(instance) => {
+          if ((ref.current?.clientWidth ?? 900) < 650)
+            instance.setCenter(407, 300, { zoom: 0.85 });
+        }}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onNodeClick={(_, node) => select(node.id)}
+        onPaneClick={() => {
+          select(null);
+          setPalette(false);
+        }}
+        onNodeDragStart={() => useEditor.getState().checkpoint()}
+        onConnect={(connection) => {
+          if (connection.source && connection.target)
+            useEditor
+              .getState()
+              .connect(
+                connection.source,
+                connection.target,
+                connection.sourceHandle ?? "next",
+              );
+        }}
+        defaultViewport={{ x: 36, y: 75, zoom: 0.8 }}
+        minZoom={0.25}
+        maxZoom={1.5}
+        panOnDrag={hand ? true : [1, 2]}
+        selectionOnDrag={!hand}
+        nodesDraggable={!hand}
+        deleteKeyCode={["Backspace", "Delete"]}
+        snapToGrid
+        snapGrid={[10, 10]}
+        onlyRenderVisibleElements
+        ariaLabelConfig={{
+          "node.a11yDescription.default":
+            "Нажмите Enter, чтобы выбрать блок. Стрелки перемещают выбранный блок.",
+          "controls.zoomIn.ariaLabel": "Увеличить",
+          "controls.zoomOut.ariaLabel": "Уменьшить",
+        }}
+      >
+        <Background
+          variant={BackgroundVariant.Dots}
+          color="#d6d7dc"
+          gap={22}
+          size={1}
+        />
+        <MiniMap
+          position="bottom-right"
+          pannable
+          zoomable
+          nodeColor="#e4e4e8"
+          nodeStrokeColor="#c5c5cd"
+          maskColor="rgba(249,249,250,.75)"
+          ariaLabel="Мини-карта сценария"
+        />
+      </ReactFlow>
+      <div className="canvas-caption">
+        <span className="tiny-square" />
+        СХЕМА СЦЕНАРИЯ
+        <span className="canvas-count">{flow.nodes.length} блоков</span>
+      </div>
+      <div className="add-block-wrap">
+        <button
+          className="button add-block-button"
+          onClick={() => setPalette(!palette)}
+          aria-expanded={palette}
+        >
+          <Plus size={16} />
+          Добавить блок
+        </button>
+        {palette && (
+          <div className="block-palette">
+            <div className="palette-heading">
+              Новый блок
+              <IconButton
+                label="Закрыть список блоков"
+                onClick={() => setPalette(false)}
+              >
+                <X size={15} />
+              </IconButton>
+            </div>
+            {(["message", "condition", "delay", "action"] as BlockKind[]).map(
+              (kind) => {
+                const Icon = kindIcons[kind];
+                return (
+                  <button key={kind} onClick={() => add(kind)}>
+                    <span
+                      className={`block-icon accent-${defaultAccents[kind]}`}
+                    >
+                      <Icon size={17} />
+                    </span>
+                    <span>
+                      <strong>{kindLabels[kind]}</strong>
+                      <small>
+                        {
+                          {
+                            message: "Текст и кнопки",
+                            condition: "Разделить на две ветки",
+                            delay: "Подождать перед следующим шагом",
+                            action: "Добавить метку подписчику",
+                            start: "Вход в сценарий",
+                          }[kind]
+                        }
+                      </small>
+                    </span>
+                    <Plus size={15} />
+                  </button>
+                );
+              },
+            )}
+          </div>
+        )}
+      </div>
+      <CanvasControls hand={hand} setHand={setHand} />
+      <div className="canvas-hint">
+        Потяните от точки, чтобы соединить блоки
+      </div>
+    </div>
+  );
+}
+
+export function FlowCanvas() {
+  return (
+    <ReactFlowProvider>
+      <CanvasInner />
+    </ReactFlowProvider>
+  );
+}

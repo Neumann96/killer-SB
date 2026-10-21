@@ -1,0 +1,19 @@
+{
+  "name": "killer-sb",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @killer-sb/web dev",
+    "build": "pnpm --filter @killer-sb/web build",
+    "start": "pnpm --filter @killer-sb/web start",
+    "typecheck": "pnpm --filter @killer-sb/web typecheck",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  }
+}

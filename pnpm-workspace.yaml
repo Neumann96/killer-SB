@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+minimumReleaseAgeExclude:
+  - lucide-react@1.61.0
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - '@swc/core'
