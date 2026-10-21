@@ -27,6 +27,7 @@ export type ConnectedBot = {
   lastError: string | null;
 };
 export type BotRow = {
+  project_id: string | null;
   id: string;
   name: string;
   username: string;
@@ -113,16 +114,41 @@ export class LocalRepository {
       CREATE TABLE IF NOT EXISTS updates(bot_id TEXT NOT NULL,update_id INTEGER NOT NULL,PRIMARY KEY(bot_id,update_id));
       CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,next_at INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
+    this.transaction(() => {
+      const columns = this.db.prepare("PRAGMA table_info(bots)").all();
+      if (!columns.some((column) => column.name === "project_id"))
+        this.db.exec("ALTER TABLE bots ADD COLUMN project_id TEXT");
+      this.db.exec(
+        "CREATE INDEX IF NOT EXISTS bots_project ON bots(project_id)",
+      );
+    });
   }
+  encode(value: unknown, aad: string) {
+    return seal(value, this.key, aad);
+  }
+  decode<T>(value: string, aad: string): T {
+    return unseal<T>(value, this.key, aad);
+  }
+  privateLookup(value: string) {
+    return createHmac("sha256", this.key).update(value).digest("hex");
+  }
+  private transactionDepth = 0;
   transaction<T>(action: () => T): T {
-    this.db.exec("BEGIN IMMEDIATE");
+    const depth = this.transactionDepth++,
+      savepoint = `flowbot_${depth}`;
     try {
+      this.db.exec(depth ? `SAVEPOINT ${savepoint}` : "BEGIN IMMEDIATE");
       const result = action();
-      this.db.exec("COMMIT");
+      this.db.exec(depth ? `RELEASE ${savepoint}` : "COMMIT");
       return result;
     } catch (error) {
-      this.db.exec("ROLLBACK");
+      if (this.db.isTransaction)
+        this.db.exec(
+          depth ? `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}` : "ROLLBACK",
+        );
       throw error;
+    } finally {
+      this.transactionDepth--;
     }
   }
   bot(id: string) {
@@ -135,8 +161,14 @@ export class LocalRepository {
       .prepare("SELECT * FROM bots ORDER BY name")
       .all() as BotRow[];
   }
-  listBots(): ConnectedBot[] {
-    return this.bots().map((bot) => ({
+  listBots(projectId?: string): ConnectedBot[] {
+    const bots =
+      projectId === undefined
+        ? this.bots()
+        : (this.db
+            .prepare("SELECT * FROM bots WHERE project_id=? ORDER BY name")
+            .all(projectId) as BotRow[]);
+    return bots.map((bot) => ({
       id: bot.id,
       name: bot.name,
       username: bot.username,
@@ -147,12 +179,18 @@ export class LocalRepository {
       lastError: bot.last_error,
     }));
   }
-  saveBot(id: string, name: string, username: string, token: string) {
+  saveBot(
+    id: string,
+    name: string,
+    username: string,
+    token: string,
+    projectId: string | null = null,
+  ) {
     this.db
       .prepare(
-        "INSERT INTO bots(id,name,username,token) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,username=excluded.username,token=excluded.token,last_error=NULL",
+        "INSERT INTO bots(id,name,username,token,project_id) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,username=excluded.username,token=excluded.token,project_id=COALESCE(bots.project_id,excluded.project_id),last_error=NULL",
       )
-      .run(id, name, username, seal(token, this.key, `bot:${id}`));
+      .run(id, name, username, seal(token, this.key, `bot:${id}`), projectId);
   }
   token(id: string) {
     const bot = this.bot(id);

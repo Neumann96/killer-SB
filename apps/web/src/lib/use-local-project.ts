@@ -5,6 +5,7 @@ import { STORAGE_KEY, serializeWorkspace, useEditor } from "./editor-store";
 
 export function useLocalProject() {
   useEffect(() => {
+    if (useEditor.getState().remote) return;
     useEditor.getState().hydrate();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const save = () => {

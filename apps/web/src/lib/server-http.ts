@@ -1,4 +1,25 @@
 import { TelegramError } from "@killer-sb/server/telegram";
+import {
+  CollaborationError,
+  getCollaborationRepository,
+} from "@killer-sb/server/collaboration";
+
+export const sessionCookie = "flowbot_session";
+export function cookieToken(request: Request) {
+  return (
+    request.headers
+      .get("cookie")
+      ?.split(";")
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${sessionCookie}=`))
+      ?.slice(sessionCookie.length + 1) ?? null
+  );
+}
+export function requireAccount(request: Request) {
+  const user = getCollaborationRepository().session(cookieToken(request));
+  if (!user) throw new CollaborationError(401, "Войдите в аккаунт.");
+  return user;
+}
 
 export function checkLocal(request: Request, mutation = false) {
   const url = new URL(request.url);
@@ -16,11 +37,28 @@ export function checkLocal(request: Request, mutation = false) {
 export async function readBody(request: Request): Promise<unknown> {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     throw new Error("BODY");
-  const text = await request.text();
-  if (text.length > 2 * 1024 * 1024) throw new Error("BODY");
-  return JSON.parse(text);
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("BODY");
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    size += part.value.byteLength;
+    if (size > 32 * 1024 * 1024) {
+      await reader.cancel();
+      throw new Error("BODY");
+    }
+    parts.push(part.value);
+  }
+  return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 export function apiFailure(error: unknown) {
+  if (error instanceof CollaborationError)
+    return Response.json(
+      { error: error.message },
+      { status: error.status, headers: { "Cache-Control": "no-store" } },
+    );
   if (error instanceof TelegramError)
     return Response.json(
       { error: error.message },

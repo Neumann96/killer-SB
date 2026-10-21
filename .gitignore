@@ -1,6 +1,7 @@
 # Dependencies and generated application files
 node_modules/
 .next/
+.next-qa/
 out/
 dist/
 build/

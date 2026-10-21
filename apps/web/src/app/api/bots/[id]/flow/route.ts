@@ -1,7 +1,16 @@
-import { flowSchema, validateFlow } from "@killer-sb/domain";
+import { validateFlow } from "@killer-sb/domain";
+import {
+  CollaborationError,
+  getCollaborationRepository,
+} from "@killer-sb/server/collaboration";
 import { getRepository } from "@killer-sb/server";
 import { TelegramClient } from "@killer-sb/server/telegram";
-import { apiFailure, checkLocal, readBody } from "@/lib/server-http";
+import {
+  apiFailure,
+  checkLocal,
+  readBody,
+  requireAccount,
+} from "@/lib/server-http";
 export const runtime = "nodejs";
 export async function POST(
   request: Request,
@@ -9,15 +18,23 @@ export async function POST(
 ) {
   try {
     checkLocal(request, true);
+    const account = requireAccount(request),
+      collaboration = getCollaborationRepository();
     const { id } = await context.params;
     const repo = getRepository();
-    if (!repo.bot(id))
+    const bot = repo.bot(id);
+    if (!bot?.project_id)
       return Response.json({ error: "Бот не найден." }, { status: 404 });
     const body = (await readBody(request)) as {
-      flow?: unknown;
+      documentId?: string;
       takeover?: unknown;
     };
-    const flow = flowSchema.parse(body.flow);
+    collaboration.permission(account.id, bot.project_id, "publish");
+    const flow = collaboration.snapshot(
+      account.id,
+      bot.project_id,
+      body.documentId ?? "",
+    ).flow;
     const issues = validateFlow(flow);
     if (issues.length)
       return Response.json({ error: issues[0].message }, { status: 422 });
@@ -32,12 +49,23 @@ export async function POST(
         },
         { status: 409 },
       );
+    collaboration.permission(account.id, bot.project_id, "publish");
     if (webhook.url)
       await api.call("deleteWebhook", { drop_pending_updates: false });
-    const publication = repo.activate(id, flow);
+    const publication = repo.transaction(() => {
+      collaboration.permission(account.id, bot.project_id!, "publish");
+      const saved = repo.activate(id, flow);
+      collaboration.savePublication(
+        account.id,
+        bot.project_id!,
+        flow.id,
+        saved,
+      );
+      return saved;
+    });
     return Response.json({
       publication,
-      bots: repo.listBots(),
+      bots: repo.listBots(bot.project_id),
       workerOnline: repo.workerOnline(),
     });
   } catch (error) {
@@ -50,11 +78,15 @@ export async function DELETE(
 ) {
   try {
     checkLocal(request, true);
+    const account = requireAccount(request);
     const { id } = await context.params;
     const repo = getRepository();
+    const bot = repo.bot(id);
+    if (!bot?.project_id) throw new CollaborationError(404, "Бот не найден.");
+    getCollaborationRepository().permission(account.id, bot.project_id, "bots");
     repo.pause(id);
     return Response.json({
-      bots: repo.listBots(),
+      bots: repo.listBots(bot.project_id),
       workerOnline: repo.workerOnline(),
     });
   } catch (error) {

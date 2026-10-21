@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./simulation": "./src/simulation.ts"
+    "./simulation": "./src/simulation.ts",
+    "./collaboration": "./src/collaboration.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

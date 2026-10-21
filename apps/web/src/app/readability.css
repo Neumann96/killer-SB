@@ -1,0 +1,281 @@
+/* Comfortable text and hit targets; the canvas still uses the user's zoom. */
+:root {
+  --control-text: 14px;
+  --control-height: 44px;
+}
+body {
+  font-size: 14px;
+}
+.button {
+  font-size: var(--control-text);
+  min-height: var(--control-height);
+  padding: 11px 16px;
+}
+.flowbot-header {
+  height: 76px;
+  min-height: 76px;
+}
+.flowbot-heading h1 {
+  font-size: 16px;
+  color: #53535f;
+}
+.flowbot-header-actions {
+  gap: 10px;
+}
+.flowbot-header-actions .button {
+  min-height: var(--control-height);
+  font-size: var(--control-text);
+  padding: 11px 16px;
+}
+.flowbot-header-actions .button > svg {
+  width: 17px;
+  height: 17px;
+}
+.button-launch {
+  color: #fff;
+  background: #23865c;
+  border-color: #23865c;
+}
+.button-launch:not(:disabled):hover {
+  background: #1b704c;
+  border-color: #1b704c;
+}
+.button-launch:focus-visible {
+  outline-color: #23865c;
+}
+.sheets-toolbar {
+  min-height: 54px;
+  height: 54px;
+  gap: 6px;
+}
+.sheet-tabs > button {
+  font-size: 14px;
+  gap: 10px;
+  color: #747480;
+}
+.sheet-tabs > button > span {
+  max-width: 280px;
+}
+.sheets-toolbar > .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.sheets-toolbar > .icon-button svg {
+  width: 18px;
+  height: 18px;
+}
+.compact-save {
+  font-size: 12px;
+}
+.navigation-item {
+  height: 46px;
+}
+.navigation-item > span {
+  font-size: 14px;
+}
+.navigation-account > strong {
+  font-size: 13px;
+}
+.navigation-account > span {
+  font-size: 13px;
+}
+.add-block-button {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 11px 15px;
+}
+.block-palette {
+  top: 52px;
+  width: 300px;
+}
+.palette-heading {
+  font-size: 13px;
+}
+.block-palette strong {
+  font-size: 14px;
+}
+.block-palette small {
+  font-size: 12px;
+  color: #7d7d89;
+}
+.control-group .icon-button {
+  width: 34px;
+  height: 34px;
+}
+.zoom-label {
+  font-size: 12px;
+  width: 42px;
+}
+.flow-card {
+  width: 300px;
+}
+.flow-card.kind-start {
+  width: 210px;
+}
+.flow-card-heading {
+  font-size: 13px;
+}
+.flow-card-body h3 {
+  font-size: 15px;
+}
+.flow-card-body p {
+  font-size: 14px;
+  color: #62626f;
+  line-height: 1.75;
+}
+.flow-card-body p.command {
+  font-size: 12px;
+}
+.node-button {
+  font-size: 13px;
+  min-height: 38px;
+}
+.flow-card-body p.node-caption,
+.tag-value,
+.node-attachment {
+  font-size: 12px;
+}
+.block-editor-top {
+  font-size: 14px;
+  padding: 20px 22px 14px;
+  color: #70707f;
+}
+.block-editor-actions {
+  gap: 3px;
+}
+.block-editor-actions .icon-button {
+  width: 32px;
+  height: 32px;
+}
+.block-name-field input {
+  font-size: 17px;
+}
+.block-section > summary {
+  font-size: 15px;
+  padding: 20px 22px;
+}
+.block-section > summary > small {
+  font-size: 12px;
+}
+.editor-label,
+.block-editor .transition-field > label {
+  font-size: 14px;
+  color: #686878;
+}
+.block-section-body input,
+.block-section-body select,
+.block-editor .button-editor input {
+  font-size: 15px;
+  min-height: 44px;
+}
+.block-editor .message-input textarea {
+  font-size: 15px;
+  min-height: 200px;
+  line-height: 1.8;
+}
+.block-editor .message-input-footer button {
+  font-size: 12px;
+}
+.block-editor .message-input-footer > span {
+  font-size: 11px;
+}
+.block-editor .add-button-row {
+  font-size: 14px;
+  min-height: 44px;
+}
+.attachment-types button {
+  font-size: 13px;
+  color: #727281;
+}
+.attachment-input .text-button,
+.editor-help {
+  font-size: 12px;
+}
+.delay-fields {
+  grid-template-columns: minmax(0, 1fr) 130px;
+}
+.transition-row .icon-button {
+  width: 36px;
+  height: 40px;
+}
+.block-edit-status {
+  font-size: 13px;
+}
+.dialog-header h2 {
+  font-size: 20px;
+}
+.dialog-description,
+.dialog-content p,
+.dialog-content input,
+.bot-connect-form label,
+.bot-connect-form input {
+  font-size: 14px;
+}
+.dialog-content input {
+  min-height: 44px;
+}
+.permission-grid label {
+  font-size: 13px;
+}
+.permission-grid input {
+  min-height: 0;
+}
+.member-heading strong,
+.project-list strong {
+  font-size: 14px;
+}
+.member-heading small,
+.project-list small,
+.account-menu-footer small {
+  font-size: 12px;
+}
+.access-presets > .button {
+  font-size: 12px;
+  min-height: 34px;
+}
+@media (max-width: 700px) {
+  .flowbot-header {
+    padding: 0 14px;
+    gap: 10px;
+  }
+  .flowbot-header-actions {
+    gap: 6px;
+  }
+  .flowbot-header-actions .button {
+    width: 42px;
+    min-width: 42px;
+    padding: 10px;
+  }
+  .flowbot-header-actions .button > span,
+  .flowbot-header-actions .button > svg:last-child:not(:first-child) {
+    display: none;
+  }
+  .flowbot-heading h1 {
+    display: block;
+    font-size: 14px;
+    min-width: 0;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sheets-toolbar {
+    padding: 0 8px 0 12px;
+    gap: 1px;
+  }
+  .sheet-tabs > button {
+    font-size: 13px;
+  }
+  .sheet-tabs > button > span {
+    max-width: 160px;
+  }
+  .sheets-toolbar > .icon-button {
+    width: 32px;
+    height: 36px;
+  }
+  .block-editor .message-input textarea {
+    font-size: 15px;
+  }
+  .attachment-types button {
+    font-size: 12px;
+  }
+}

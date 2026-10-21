@@ -5,9 +5,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./telegram": "./src/telegram.ts",
-    "./engine": "./src/engine.ts"
+    "./engine": "./src/engine.ts",
+    "./collaboration": "./src/collaboration.ts"
   },
   "dependencies": {
-    "@killer-sb/domain": "workspace:*"
+    "@killer-sb/domain": "workspace:*",
+    "zod": "4.6.7"
   }
 }

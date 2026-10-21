@@ -3,6 +3,8 @@ import "@fontsource-variable/manrope";
 import "@xyflow/react/dist/style.css";
 import "./globals.css";
 import "./flowbot.css";
+import "./collaboration.css";
+import "./readability.css";
 
 export const metadata: Metadata = {
   title: "flowbot — конструктор воронок",

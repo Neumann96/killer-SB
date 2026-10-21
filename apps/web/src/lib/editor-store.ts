@@ -1,4 +1,55 @@
 import { create } from "zustand";
+import type {
+  Account,
+  BlockLease,
+  Project,
+} from "@killer-sb/domain/collaboration";
+export type RemoteState = {
+  user: Account;
+  project: Project;
+  editorId: string;
+  leases: BlockLease[];
+  editingId: string | null;
+  leaseState: "none" | "loading" | "owned" | "busy";
+  leaseMessage: string | null;
+  undo: number;
+  redo: number;
+};
+export type RemoteActions = {
+  select(id: string | null): void;
+  undo(): void;
+  redo(): void;
+  switchSheet(id: string): void;
+  createSheet(title: string): void;
+};
+let remoteActions: RemoteActions | null = null;
+export function setRemoteActions(actions: RemoteActions | null) {
+  remoteActions = actions;
+}
+export function canChange(ids: string[] = [], content = false) {
+  const state = useEditor.getState(),
+    remote = state.remote;
+  if (!remote) return true;
+  if (!state.ready || state.storageMessage || !remote.project.permissions.edit)
+    return false;
+  if (content)
+    return ids.every(
+      (id) => remote.editingId === id && remote.leaseState === "owned",
+    );
+  return ids.every(
+    (id) =>
+      !remote.leases.some(
+        (lease) =>
+          lease.blockId === id &&
+          !(
+            lease.userId === remote.user.id &&
+            lease.editorId === remote.editorId &&
+            remote.editingId === id &&
+            remote.leaseState === "owned"
+          ),
+      ),
+  );
+}
 import {
   createBlock,
   demoFlow,
@@ -17,6 +68,7 @@ export const STORAGE_KEY = "flowbot:workspace:v2";
 export const LEGACY_STORAGE_KEY = "killer-sb:editor:v1";
 type SaveStatus = "loading" | "pending" | "saved" | "error" | "conflict";
 type EditorState = {
+  remote: RemoteState | null;
   sheets: Sheet[];
   activeSheetId: string;
   flow: Flow;
@@ -79,15 +131,18 @@ function change(
     flow,
     future: [],
     saveStatus: "pending",
-    history: grouped
-      ? state.history
-      : [...state.history.slice(-39), state.flow],
+    history: state.remote
+      ? []
+      : grouped
+        ? state.history
+        : [...state.history.slice(-39), state.flow],
     groupKey: groupKey ?? null,
     groupTime: now,
   };
 }
 
 export const useEditor = create<EditorState>((set, get) => ({
+  remote: null,
   sheets: [
     { id: demoFlow.id, flow: structuredClone(demoFlow), publication: null },
   ],
@@ -139,8 +194,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
   setSaveStatus: (saveStatus) => set({ saveStatus }),
-  select: (selectedId) => set({ selectedId }),
+  select: (selectedId) =>
+    remoteActions ? remoteActions.select(selectedId) : set({ selectedId }),
   updateBlock(id, patch) {
+    if (!canChange([id], true)) return;
     const state = get();
     const node = state.flow.nodes.find((item) => item.id === id);
     if (!node || JSON.stringify(patch) === "{}") return;
@@ -163,11 +220,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     set(change(state, flow, `${id}:${Object.keys(patch).sort().join(",")}`));
   },
   rename(title) {
+    if (!canChange()) return;
     const state = get();
     if (title !== state.flow.title && title.trim())
       set(change(state, { ...state.flow, title }, "title"));
   },
   addBlock(kind, position, sourceId, sourceHandle = "next") {
+    if (!canChange(sourceId ? [sourceId] : [])) return "";
     const state = get();
     const id = crypto.randomUUID();
     const source = state.flow.nodes.find((node) => node.id === sourceId);
@@ -240,6 +299,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     return id;
   },
   duplicate(id) {
+    if (!canChange()) return;
     const state = get();
     const original = state.flow.nodes.find((node) => node.id === id);
     if (!original) return;
@@ -256,6 +316,15 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   remove(id) {
     const state = get();
+    if (
+      !canChange([
+        id,
+        ...state.flow.edges
+          .filter((edge) => edge.target === id)
+          .map((edge) => edge.source),
+      ])
+    )
+      return;
     if (state.flow.nodes.find((node) => node.id === id)?.kind === "start")
       return;
     set({
@@ -270,6 +339,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
   },
   connect(source, target, sourceHandle) {
+    if (!canChange([source])) return;
     const state = get();
     if (
       source === target ||
@@ -294,6 +364,14 @@ export const useEditor = create<EditorState>((set, get) => ({
   },
   disconnect(edgeIds) {
     const state = get();
+    if (
+      !canChange(
+        state.flow.edges
+          .filter((edge) => edgeIds.includes(edge.id))
+          .map((edge) => edge.source),
+      )
+    )
+      return;
     if (!edgeIds.length) return;
     set(
       change(state, {
@@ -303,6 +381,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     );
   },
   move(positions) {
+    positions = positions.filter((position) => canChange([position.id]));
+    if (!positions.length) return;
     const state = get();
     const map = new Map(positions.map((position) => [position.id, position]));
     const nodes = state.flow.nodes.map((node) => {
@@ -314,6 +394,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ flow: { ...state.flow, nodes }, saveStatus: "pending" });
   },
   checkpoint() {
+    if (get().remote) return;
     const state = get();
     set({
       history: [...state.history.slice(-39), state.flow],
@@ -322,6 +403,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
   },
   undo() {
+    if (remoteActions) {
+      remoteActions.undo();
+      return;
+    }
     const state = get();
     const previous = state.history.at(-1);
     if (previous)
@@ -334,6 +419,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       });
   },
   redo() {
+    if (remoteActions) {
+      remoteActions.redo();
+      return;
+    }
     const state = get();
     const next = state.future[0];
     if (next)
@@ -352,6 +441,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     return publication;
   },
   switchSheet(id) {
+    if (remoteActions) {
+      remoteActions.switchSheet(id);
+      return;
+    }
     const state = get();
     if (id === state.activeSheetId) return;
     const sheets = serializeWorkspace(state).sheets;
@@ -370,6 +463,10 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
   },
   createSheet(title) {
+    if (remoteActions) {
+      remoteActions.createSheet(title);
+      return;
+    }
     const state = get();
     if (state.sheets.length >= 50 || !title.trim()) return;
     const id = crypto.randomUUID();

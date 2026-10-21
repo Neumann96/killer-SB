@@ -18,8 +18,8 @@
   border-right: 1px solid var(--line);
   overflow: hidden;
   transition:
-    width 0.16s ease,
-    box-shadow 0.16s ease;
+    width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s ease;
 }
 .app-navigation.expanded {
   width: 224px;
@@ -36,37 +36,65 @@
 }
 .flowbot-symbol {
   position: relative;
-  width: 26px;
-  flex: 0 0 26px;
+  display: inline-flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
   height: 30px;
   font-size: 35px;
   font-weight: 850;
   font-style: italic;
   line-height: 1;
   color: #222228;
+  letter-spacing: -1.4px;
 }
-.flowbot-symbol > span {
+.brand-initial {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.brand-rest {
+  position: relative;
+  display: block;
+  align-self: flex-start;
+  margin-left: 14px;
+  max-width: 0;
+  height: 35px;
+  overflow: hidden;
+  opacity: 0;
+  filter: blur(7px);
+  transition:
+    max-width 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.36s ease,
+    opacity 0.2s ease;
+}
+.brand-rest::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 22px;
+  background: linear-gradient(100deg, #ffffff00, #ffffffcf 70%, #ffffff);
+  backdrop-filter: blur(5px);
+  transform: skewX(-12deg);
+  transition: opacity 0.36s ease;
+}
+.expanded .brand-rest {
+  max-width: 145px;
+  filter: blur(0);
+  opacity: 1;
+}
+.expanded .brand-rest::after {
+  opacity: 0;
+}
+.flowbot-symbol .brand-point {
   width: 5px;
   height: 5px;
   background: var(--rose);
-  position: absolute;
-  bottom: 2px;
-  right: 0;
+  flex: 0 0 5px;
+  margin-left: 7px;
+  margin-bottom: 2px;
   border-radius: 50%;
-}
-.navigation-brand strong {
-  font-size: 22px;
-  letter-spacing: -1.2px;
-  font-weight: 800;
-  opacity: 0;
-  transition: opacity 0.1s;
-}
-.navigation-brand strong > span,
-.flowbot-wordmark > span {
-  color: var(--rose);
-}
-.expanded .navigation-brand strong {
-  opacity: 1;
 }
 .navigation-item {
   display: flex;
@@ -489,7 +517,19 @@
   background: #f5f3f8;
   color: #9a8298;
 }
-.chat-media-link { display: flex; align-items: center; gap: 8px; border: 1px solid #e7dfe9; border-radius: 6px; padding: 14px; margin-bottom: 10px; background: #faf7fb; color: #92758d; font-size: 11px; text-decoration: none; }
+.chat-media-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e7dfe9;
+  border-radius: 6px;
+  padding: 14px;
+  margin-bottom: 10px;
+  background: #faf7fb;
+  color: #92758d;
+  font-size: 11px;
+  text-decoration: none;
+}
 .connected-bots {
   display: flex;
   flex-direction: column;
@@ -787,7 +827,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .app-navigation,
-  .navigation-brand strong,
+  .brand-rest,
+  .brand-rest::after,
   .block-section > summary > svg {
     transition: none;
   }

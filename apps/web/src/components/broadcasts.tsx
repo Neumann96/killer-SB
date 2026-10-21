@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useEditor } from "@/lib/editor-store";
 import {
   Check,
   CheckCheck,
@@ -37,9 +38,12 @@ const bots = [
     excluded: 14,
   },
 ];
-const key = "killer-sb:broadcast-draft:v1";
-
 export function Broadcasts({ notify }: { notify: (message: string) => void }) {
+  const key = useEditor((state) =>
+    state.remote
+      ? `flowbot:broadcast-draft:v1:${state.remote.user.id}:${state.remote.project.id}`
+      : "killer-sb:broadcast-draft:v1",
+  );
   const [name, setName] = useState("Приглашение на открытый урок");
   const [text, setText] = useState(
     "Привет, {first_name}!\n\nВ эту пятницу встречаемся на открытом уроке. Покажем, как устроено обучение, и ответим на вопросы.\n\nБудем рады видеть тебя.",
@@ -76,7 +80,7 @@ export function Broadcasts({ notify }: { notify: (message: string) => void }) {
     } catch {
       notify("Не удалось открыть черновик рассылки в этом браузере.");
     }
-  }, [notify]);
+  }, [notify, key]);
   const included = bots.filter((bot) => selected.includes(bot.id));
   const count = included.reduce(
     (sum, bot) =>

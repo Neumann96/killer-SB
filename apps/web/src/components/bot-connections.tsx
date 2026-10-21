@@ -18,12 +18,16 @@ export function BotConnections({
   onClose,
   onSelect,
   selectedId,
+  projectId,
+  canManage = true,
 }: {
   data: BotList;
   onChange: (data: BotList) => void;
   onClose: () => void;
   onSelect: (id: string) => void;
   selectedId: string | null;
+  projectId: string;
+  canManage?: boolean;
 }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +42,7 @@ export function BotConnections({
       const response = await fetch("/api/bots", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: token.trim() }),
+        body: JSON.stringify({ token: token.trim(), projectId }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -113,7 +117,7 @@ export function BotConnections({
                         : "Ожидает запуска обработчика"
                       : "Подключён"}
                   </span>
-                  {bot.active && (
+                  {bot.active && canManage && (
                     <button
                       disabled={busy}
                       onClick={() => pause(bot.id)}
@@ -135,60 +139,65 @@ export function BotConnections({
             запуске воронки flowbot предложит переключить получение сообщений.
           </p>
         )}
-        {adding ? (
-          <form className="bot-connect-form" onSubmit={connect}>
-            <label htmlFor="bot-token">Токен из BotFather</label>
-            <input
-              id="bot-token"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              value={token}
-              maxLength={200}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="123456789:AA…"
-              required
-            />
-            <p>
-              Создайте бота в{" "}
-              <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
-                BotFather <ExternalLink size={11} />
-              </a>{" "}
-              и вставьте его токен.
-            </p>
-            <div className="dialog-actions">
-              <button
-                className="button button-dark"
-                type="submit"
-                disabled={busy || !token.trim()}
-              >
-                {busy ? (
-                  <LoaderCircle size={15} className="spin" />
-                ) : (
-                  <Send size={14} />
-                )}
-                {busy ? "Проверяем бота" : "Подключить"}
-              </button>
-              {data.bots.length > 0 && (
-                <button
-                  className="button"
-                  type="button"
-                  onClick={() => {
-                    setAdding(false);
-                    setToken("");
-                  }}
+        {canManage &&
+          (adding ? (
+            <form className="bot-connect-form" onSubmit={connect}>
+              <label htmlFor="bot-token">Токен из BotFather</label>
+              <input
+                id="bot-token"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={token}
+                maxLength={200}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder="123456789:AA…"
+                required
+              />
+              <p>
+                Создайте бота в{" "}
+                <a
+                  href="https://t.me/BotFather"
+                  target="_blank"
+                  rel="noreferrer"
                 >
-                  Отмена
+                  BotFather <ExternalLink size={11} />
+                </a>{" "}
+                и вставьте его токен.
+              </p>
+              <div className="dialog-actions">
+                <button
+                  className="button button-dark"
+                  type="submit"
+                  disabled={busy || !token.trim()}
+                >
+                  {busy ? (
+                    <LoaderCircle size={15} className="spin" />
+                  ) : (
+                    <Send size={14} />
+                  )}
+                  {busy ? "Проверяем бота" : "Подключить"}
                 </button>
-              )}
-            </div>
-          </form>
-        ) : (
-          <button className="button" onClick={() => setAdding(true)}>
-            <Plus size={15} />
-            Подключить ещё бота
-          </button>
-        )}
+                {data.bots.length > 0 && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => {
+                      setAdding(false);
+                      setToken("");
+                    }}
+                  >
+                    Отмена
+                  </button>
+                )}
+              </div>
+            </form>
+          ) : (
+            <button className="button" onClick={() => setAdding(true)}>
+              <Plus size={15} />
+              Подключить ещё бота
+            </button>
+          ))}
         {error && (
           <p className="form-error" role="alert">
             {error}

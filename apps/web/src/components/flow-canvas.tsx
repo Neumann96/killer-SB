@@ -30,8 +30,13 @@ import {
   Tag,
   X,
 } from "lucide-react";
-import { formatDelay, kindLabels, type Block, type BlockKind } from "@killer-sb/domain";
-import { useEditor } from "@/lib/editor-store";
+import {
+  formatDelay,
+  kindLabels,
+  type Block,
+  type BlockKind,
+} from "@killer-sb/domain";
+import { canChange, useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 
 export const kindIcons = {
@@ -48,12 +53,29 @@ const FlowCard = memo(function FlowCard({
   selected,
 }: NodeProps<CanvasNode>) {
   const { block } = data;
+  const busyName = useEditor(
+    (state) =>
+      state.remote?.leases.find(
+        (lease) =>
+          lease.blockId === block.id &&
+          !(
+            lease.userId === state.remote?.user.id &&
+            lease.editorId === state.remote?.editorId
+          ),
+      )?.name ?? null,
+  );
+  const canEdit = useEditor(
+    (state) => state.remote?.project.permissions.edit ?? true,
+  );
   const Icon = kindIcons[block.kind];
   const addBlock = useEditor((state) => state.addBlock);
   return (
     <article
-      className={`flow-card accent-${defaultAccents[block.kind]} ${selected ? "is-selected" : ""} kind-${block.kind}`}
+      className={`flow-card accent-${defaultAccents[block.kind]} ${selected ? "is-selected" : ""} ${busyName ? "is-locked" : ""} kind-${block.kind}`}
     >
+      {busyName && (
+        <span className="block-lock-badge">Редактирует {busyName}</span>
+      )}
       {block.kind !== "start" && (
         <Handle type="target" position={Position.Left} id="in" />
       )}
@@ -133,6 +155,7 @@ const FlowCard = memo(function FlowCard({
         block.kind !== "condition" && (
           <button
             type="button"
+            disabled={!canEdit || Boolean(busyName)}
             className="node-add nodrag nopan"
             aria-label={`Добавить сообщение после «${block.title}»`}
             title="Добавить следующее сообщение"
@@ -202,6 +225,8 @@ function CanvasControls() {
 }
 
 function CanvasInner() {
+  const remote = useEditor((s) => s.remote);
+  const editable = remote?.project.permissions.edit ?? true;
   const flow = useEditor((state) => state.flow);
   const selectedId = useEditor((state) => state.selectedId);
   const select = useEditor((state) => state.select);
@@ -218,10 +243,12 @@ function CanvasInner() {
           position: block.position,
           data: getNodeData(block),
           selected: block.id === selectedId,
-          deletable: block.kind !== "start",
+          deletable: block.kind !== "start" && canChange([block.id]),
+          draggable: canChange([block.id]),
+          connectable: editable && canChange([block.id]),
         }),
       ),
-    [flow.nodes, selectedId],
+    [flow.nodes, selectedId, remote, editable],
   );
   const edges = useMemo(
     () =>
@@ -288,7 +315,6 @@ function CanvasInner() {
           select(null);
           setPalette(false);
         }}
-        onNodeDragStart={() => useEditor.getState().checkpoint()}
         onConnect={(connection) => {
           if (connection.source && connection.target)
             useEditor
@@ -304,7 +330,8 @@ function CanvasInner() {
         maxZoom={1.5}
         panOnDrag
         selectionOnDrag={false}
-        nodesDraggable
+        nodesDraggable={editable}
+        nodesConnectable={editable}
         deleteKeyCode={["Backspace", "Delete"]}
         snapToGrid
         snapGrid={[10, 10]}
@@ -335,6 +362,7 @@ function CanvasInner() {
       <div className="add-block-wrap">
         <button
           className="button add-block-button"
+          disabled={!editable}
           onClick={() => setPalette(!palette)}
           aria-expanded={palette}
         >

@@ -26,6 +26,7 @@ import {
 } from "@killer-sb/domain";
 import { serializeWorkspace, useEditor } from "@/lib/editor-store";
 import { useLocalProject } from "@/lib/use-local-project";
+import { collaborationClient } from "@/lib/collaboration-client";
 import { FlowCanvas } from "./flow-canvas";
 import { BlockEditor } from "./block-editor";
 import { Broadcasts } from "./broadcasts";
@@ -55,16 +56,27 @@ function SaveState() {
   );
 }
 
-export function FlowbotWorkspace() {
+export function FlowbotWorkspace({ onProjects }: { onProjects(): void }) {
   useLocalProject();
+  const remote = useEditor((s) => s.remote);
+  const editable = remote?.project.permissions.edit ?? true;
   const ready = useEditor((s) => s.ready),
     sheets = useEditor((s) => s.sheets),
     activeId = useEditor((s) => s.activeSheetId),
     title = useEditor((s) => s.flow.title);
   const publication = useEditor((s) => s.publication),
     storageMessage = useEditor((s) => s.storageMessage);
-  const canUndo = useEditor((s) => s.history.length > 0),
-    canRedo = useEditor((s) => s.future.length > 0);
+  const saveStatus = useEditor((s) => s.saveStatus);
+  const canUndo = useEditor((s) =>
+      s.remote
+        ? s.remote.undo > 0 && s.remote.project.permissions.edit
+        : s.history.length > 0,
+    ),
+    canRedo = useEditor((s) =>
+      s.remote
+        ? s.remote.redo > 0 && s.remote.project.permissions.edit
+        : s.future.length > 0,
+    );
   const [page, setPage] = useState<"editor" | "broadcasts">("editor");
   const [navOpen, setNavOpen] = useState(false);
   const [modal, setModal] = useState<
@@ -90,7 +102,7 @@ export function FlowbotWorkspace() {
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    fetch("/api/bots")
+    fetch(`/api/bots?projectId=${remote?.project.id ?? ""}`)
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled && Array.isArray(data.bots)) receiveBots(data);
@@ -99,7 +111,13 @@ export function FlowbotWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [ready, receiveBots]);
+  }, [ready, receiveBots, remote?.project.id]);
+  useEffect(() => {
+    const notice = (event: Event) =>
+      notify((event as CustomEvent<string>).detail);
+    window.addEventListener("flowbot:notice", notice);
+    return () => window.removeEventListener("flowbot:notice", notice);
+  }, [notify]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 4500);
@@ -110,9 +128,11 @@ export function FlowbotWorkspace() {
       if (
         !(e.ctrlKey || e.metaKey) ||
         e.altKey ||
-        (e.target as HTMLElement).closest(
+        e.isComposing ||
+        ((e.target as HTMLElement).closest(
           "input, textarea, select, [contenteditable=true]",
-        ) ||
+        ) &&
+          !(e.target as HTMLElement).closest(".block-editor")) ||
         document.querySelector("dialog[open]")
       )
         return;
@@ -132,12 +152,30 @@ export function FlowbotWorkspace() {
     }
     return true;
   }
-  function exportProject() {
+  async function exportProject() {
+    let workspace;
+    try {
+      workspace =
+        (await collaborationClient()?.exportProject()) ??
+        serializeWorkspace(useEditor.getState());
+    } catch {
+      workspace = {
+        schemaVersion: 2,
+        activeSheetId: useEditor.getState().activeSheetId,
+        sheets: [
+          {
+            id: useEditor.getState().activeSheetId,
+            flow: useEditor.getState().flow,
+            publication: useEditor.getState().publication,
+          },
+        ],
+      };
+      notify("Сервер недоступен. Скачан текущий лист с вашими правками.");
+    }
     const url = URL.createObjectURL(
-      new Blob(
-        [JSON.stringify(serializeWorkspace(useEditor.getState()), null, 2)],
-        { type: "application/json" },
-      ),
+      new Blob([JSON.stringify(workspace, null, 2)], {
+        type: "application/json",
+      }),
     );
     const a = document.createElement("a");
     a.href = url;
@@ -155,10 +193,14 @@ export function FlowbotWorkspace() {
     const flow = override?.flow ?? structuredClone(useEditor.getState().flow);
     setBusy(true);
     try {
+      await collaborationClient()?.flush();
       const response = await fetch(`/api/bots/${id}/flow`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flow, takeover: Boolean(override) }),
+        body: JSON.stringify({
+          documentId: flow.id,
+          takeover: Boolean(override),
+        }),
       });
       const data = await response.json();
       if (data.requiresTakeover) {
@@ -172,7 +214,7 @@ export function FlowbotWorkspace() {
       if (useEditor.getState().flow.id === flow.id)
         useEditor.setState({
           publication: data.publication,
-          saveStatus: "pending",
+          saveStatus: "saved",
         });
       notify(
         data.workerOnline
@@ -204,12 +246,11 @@ export function FlowbotWorkspace() {
             aria-expanded={navOpen}
             onClick={() => setNavOpen(true)}
           >
-            <span className="flowbot-symbol">
-              f<span />
+            <span className="flowbot-symbol" aria-hidden="true">
+              <span className="brand-initial">f</span>
+              <span className="brand-rest">lowbot</span>
+              <span className="brand-point" />
             </span>
-            <strong>
-              flowbot<span>.</span>
-            </strong>
           </button>
           <nav aria-label="Разделы проекта">
             <button
@@ -246,20 +287,31 @@ export function FlowbotWorkspace() {
             <CircleHelp size={19} />
             <span>Помощь</span>
           </button>
-          <div className="navigation-account">
-            <span>К</span>
-            <strong>Личное пространство</strong>
-          </div>
+          <button
+            className="navigation-account"
+            aria-label="Аккаунт и проекты"
+            onClick={onProjects}
+          >
+            <span>{remote?.user.name[0] ?? "К"}</span>
+            <strong>{remote?.user.name ?? "Мои проекты"}</strong>
+          </button>
         </aside>
       </div>
       <section className="workspace" aria-busy={!ready} inert={!ready}>
         <header className="flowbot-header">
           <div className="flowbot-heading">
-            <span className="flowbot-wordmark">
-              flowbot<span>.</span>
-            </span>
-            <span className="header-divider" />
-            <h1>{page === "editor" ? "Мой проект" : "Рассылки"}</h1>
+            <button
+              className="project-switch"
+              aria-label="Выбрать проект"
+              onClick={onProjects}
+            >
+              <h1>
+                {page === "editor"
+                  ? (remote?.project.title ?? "Мой проект")
+                  : "Рассылки"}
+              </h1>
+              <ChevronDown size={13} />
+            </button>
           </div>
           <div className="flowbot-header-actions">
             <button
@@ -291,9 +343,9 @@ export function FlowbotWorkspace() {
                   <span>Тест</span>
                 </button>
                 <button
-                  className="button button-dark"
+                  className="button button-launch"
                   aria-label="Запустить воронку"
-                  disabled={busy}
+                  disabled={busy || !remote?.project.permissions.publish}
                   onClick={() => launch()}
                 >
                   {busy ? (
@@ -323,6 +375,7 @@ export function FlowbotWorkspace() {
                     className={sheet.id === activeId ? "active" : ""}
                     onClick={() => useEditor.getState().switchSheet(sheet.id)}
                     onDoubleClick={() => {
+                      if (!editable || sheet.id !== activeId) return;
                       useEditor.getState().switchSheet(sheet.id);
                       setSheetName(
                         sheet.id === activeId ? title : sheet.flow.title,
@@ -334,7 +387,7 @@ export function FlowbotWorkspace() {
                     <span>
                       {sheet.id === activeId ? title : sheet.flow.title}
                     </span>
-                    {sheet.id === activeId && (
+                    {sheet.id === activeId && editable && (
                       <Pencil
                         size={10}
                         onClick={(e) => {
@@ -349,6 +402,7 @@ export function FlowbotWorkspace() {
               </div>
               <IconButton
                 label="Создать лист"
+                disabled={!editable}
                 onClick={() => {
                   setSheetName(`Лист ${sheets.length + 1}`);
                   setModal("sheet");
@@ -386,7 +440,18 @@ export function FlowbotWorkspace() {
             {storageMessage && (
               <div className="storage-warning" role="alert">
                 {storageMessage}
+                <button onClick={() => void collaborationClient()?.retrySave()}>
+                  Повторить
+                </button>
                 <button onClick={exportProject}>Экспортировать</button>
+                {saveStatus === "conflict" && (
+                  <button
+                    title="Сначала скачается файл с вашими правками"
+                    onClick={() => void collaborationClient()?.recoverShared()}
+                  >
+                    Открыть общую версию
+                  </button>
+                )}
               </div>
             )}
             <div className="editor-workarea">
@@ -408,6 +473,8 @@ export function FlowbotWorkspace() {
       {modal === "bots" && (
         <BotConnections
           data={bots}
+          projectId={remote?.project.id ?? ""}
+          canManage={remote?.project.permissions.bots ?? false}
           selectedId={selectedBot}
           onSelect={setSelectedBot}
           onChange={receiveBots}

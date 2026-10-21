@@ -110,6 +110,8 @@ function Transition({ block, handle }: { block: Block; handle: string }) {
 }
 
 export function BlockEditor() {
+  const remote = useEditor((s) => s.remote);
+  const storageMessage = useEditor((s) => s.storageMessage);
   const block = useEditor((s) =>
     s.flow.nodes.find((n) => n.id === s.selectedId),
   );
@@ -174,7 +176,10 @@ export function BlockEditor() {
   function setDelay(value: number, unit: DelayUnit) {
     update(block!.id, {
       delay: {
-        value: Math.max(1, Math.min(maxDelayValue(unit), Math.trunc(value) || 1)),
+        value: Math.max(
+          1,
+          Math.min(maxDelayValue(unit), Math.trunc(value) || 1),
+        ),
         unit,
       },
     });
@@ -185,6 +190,12 @@ export function BlockEditor() {
     { kind: "audio", label: "Аудио", icon: Music2 },
     { kind: "file", label: "Файл", icon: File },
   ] as const;
+  const editable =
+    !remote ||
+    (!storageMessage &&
+      remote.project.permissions.edit &&
+      remote.editingId === block.id &&
+      remote.leaseState === "owned");
   return (
     <aside
       className="block-editor"
@@ -226,14 +237,16 @@ export function BlockEditor() {
         <div className="block-editor-actions">
           <IconButton
             label="Копировать блок"
-            disabled={block.kind === "start"}
+            disabled={
+              block.kind === "start" || !remote?.project.permissions.edit
+            }
             onClick={() => useEditor.getState().duplicate(block.id)}
           >
             <Copy size={16} />
           </IconButton>
           <IconButton
             label="Удалить блок"
-            disabled={block.kind === "start"}
+            disabled={block.kind === "start" || !editable}
             onClick={() => useEditor.getState().remove(block.id)}
           >
             <Trash2 size={16} />
@@ -246,8 +259,16 @@ export function BlockEditor() {
           </IconButton>
         </div>
       </div>
+      {remote && !editable && (
+        <div className="block-edit-status" role="status">
+          {!remote.project.permissions.edit
+            ? "Доступно только чтение"
+            : (remote.leaseMessage ?? "Открываем блок для редактирования…")}
+        </div>
+      )}
       <div className="block-name-field">
         <input
+          disabled={!editable}
           aria-label="Название блока"
           maxLength={100}
           value={block.title}
@@ -255,213 +276,217 @@ export function BlockEditor() {
         />
       </div>
       <div className="block-editor-scroll" key={block.id}>
-        {block.kind === "start" && (
-          <Section title="Условие запуска" open>
-            <label className="editor-label" htmlFor="start-command">
-              Команда
-            </label>
-            <input
-              id="start-command"
-              value={block.text}
-              maxLength={100}
-              onChange={(e) => update(block.id, { text: e.target.value })}
-            />
-            <p className="editor-help">Например, /start или /lesson.</p>
-          </Section>
-        )}
-        {block.kind === "message" && (
-          <>
-            <Section title="Текст" open>
-              <div className="message-input">
-                <textarea
-                  aria-label="Текст сообщения"
-                  rows={7}
-                  maxLength={block.attachment ? 1024 : 4096}
-                  value={block.text}
-                  placeholder="Введите текст сообщения"
-                  onChange={(e) => update(block.id, { text: e.target.value })}
-                />
-                <div className="message-input-footer">
-                  <button
-                    onClick={() =>
-                      update(block.id, { text: `${block.text}{first_name}` })
-                    }
-                  >
-                    <Type size={13} />
-                    Вставить имя
-                  </button>
-                  <span>
-                    {block.text.length} / {block.attachment ? 1024 : 4096}
-                  </span>
-                </div>
-              </div>
-            </Section>
-            <Section title="Вложение" open={Boolean(block.attachment)}>
-              <div className="attachment-types">
-                {media.map((item) => (
-                  <button
-                    key={item.kind}
-                    className={
-                      block.attachment?.kind === item.kind ? "active" : ""
-                    }
-                    aria-pressed={block.attachment?.kind === item.kind}
-                    onClick={() =>
-                      update(block.id, {
-                        attachment: {
-                          kind: item.kind,
-                          url: block.attachment?.url ?? "",
-                        },
-                      })
-                    }
-                  >
-                    <item.icon size={18} />
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              {block.attachment && (
-                <div className="attachment-input">
-                  <label className="editor-label" htmlFor="attachment-url">
-                    Ссылка на{" "}
-                    {
-                      {
-                        image: "изображение",
-                        video: "видео",
-                        audio: "аудио",
-                        file: "файл",
-                      }[block.attachment.kind]
-                    }
-                  </label>
-                  <input
-                    id="attachment-url"
-                    type="url"
-                    value={block.attachment.url}
-                    placeholder="https://…"
-                    maxLength={2048}
-                    onChange={(e) =>
-                      update(block.id, {
-                        attachment: {
-                          ...block.attachment!,
-                          url: e.target.value,
-                        },
-                      })
-                    }
-                  />
-                  <button
-                    className="text-button"
-                    onClick={() => update(block.id, { attachment: null })}
-                  >
-                    <Trash2 size={13} />
-                    Убрать вложение
-                  </button>
-                </div>
-              )}
-            </Section>
-            <Section
-              title="Кнопки"
-              count={block.buttons.length}
-              open={block.buttons.length > 0}
-            >
-              {block.buttons.map((button, i) => (
-                <div className="button-editor" key={button.id}>
-                  <input
-                    aria-label={`Текст кнопки ${i + 1}`}
-                    maxLength={64}
-                    value={button.label}
-                    onChange={(e) =>
-                      update(block.id, {
-                        buttons: block.buttons.map((b) =>
-                          b.id === button.id
-                            ? { ...b, label: e.target.value }
-                            : b,
-                        ),
-                      })
-                    }
-                  />
-                  <IconButton
-                    label={`Удалить кнопку ${i + 1}`}
-                    onClick={() =>
-                      update(block.id, {
-                        buttons: block.buttons.filter(
-                          (b) => b.id !== button.id,
-                        ),
-                      })
-                    }
-                  >
-                    <X size={14} />
-                  </IconButton>
-                </div>
-              ))}
-              <button
-                className="add-button-row"
-                disabled={block.buttons.length >= 8}
-                onClick={() =>
-                  update(block.id, {
-                    buttons: [
-                      ...block.buttons,
-                      { id: crypto.randomUUID(), label: "Новая кнопка" },
-                    ],
-                  })
-                }
-              >
-                <Plus size={15} />
-                Добавить кнопку
-              </button>
-            </Section>
-          </>
-        )}
-        {block.kind === "delay" && (
-          <Section title="Задержка" open>
-            <label htmlFor="delay-value" className="editor-label">
-              Время ожидания
-            </label>
-            <div className="delay-fields">
+        <fieldset disabled={!editable}>
+          {block.kind === "start" && (
+            <Section title="Условие запуска" open>
+              <label className="editor-label" htmlFor="start-command">
+                Команда
+              </label>
               <input
-                id="delay-value"
-                type="number"
-                min={1}
-                max={maxDelayValue(delay.unit)}
-                step={1}
-                value={delay.value}
-                onChange={(e) => setDelay(Number(e.target.value), delay.unit)}
+                id="start-command"
+                value={block.text}
+                maxLength={100}
+                onChange={(e) => update(block.id, { text: e.target.value })}
               />
-              <select
-                aria-label="Единица времени"
-                value={delay.unit}
-                onChange={(e) => setDelay(delay.value, e.target.value as DelayUnit)}
+              <p className="editor-help">Например, /start или /lesson.</p>
+            </Section>
+          )}
+          {block.kind === "message" && (
+            <>
+              <Section title="Текст" open>
+                <div className="message-input">
+                  <textarea
+                    aria-label="Текст сообщения"
+                    rows={7}
+                    maxLength={block.attachment ? 1024 : 4096}
+                    value={block.text}
+                    placeholder="Введите текст сообщения"
+                    onChange={(e) => update(block.id, { text: e.target.value })}
+                  />
+                  <div className="message-input-footer">
+                    <button
+                      onClick={() =>
+                        update(block.id, { text: `${block.text}{first_name}` })
+                      }
+                    >
+                      <Type size={13} />
+                      Вставить имя
+                    </button>
+                    <span>
+                      {block.text.length} / {block.attachment ? 1024 : 4096}
+                    </span>
+                  </div>
+                </div>
+              </Section>
+              <Section title="Вложение" open={Boolean(block.attachment)}>
+                <div className="attachment-types">
+                  {media.map((item) => (
+                    <button
+                      key={item.kind}
+                      className={
+                        block.attachment?.kind === item.kind ? "active" : ""
+                      }
+                      aria-pressed={block.attachment?.kind === item.kind}
+                      onClick={() =>
+                        update(block.id, {
+                          attachment: {
+                            kind: item.kind,
+                            url: block.attachment?.url ?? "",
+                          },
+                        })
+                      }
+                    >
+                      <item.icon size={18} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {block.attachment && (
+                  <div className="attachment-input">
+                    <label className="editor-label" htmlFor="attachment-url">
+                      Ссылка на{" "}
+                      {
+                        {
+                          image: "изображение",
+                          video: "видео",
+                          audio: "аудио",
+                          file: "файл",
+                        }[block.attachment.kind]
+                      }
+                    </label>
+                    <input
+                      id="attachment-url"
+                      type="url"
+                      value={block.attachment.url}
+                      placeholder="https://…"
+                      maxLength={2048}
+                      onChange={(e) =>
+                        update(block.id, {
+                          attachment: {
+                            ...block.attachment!,
+                            url: e.target.value,
+                          },
+                        })
+                      }
+                    />
+                    <button
+                      className="text-button"
+                      onClick={() => update(block.id, { attachment: null })}
+                    >
+                      <Trash2 size={13} />
+                      Убрать вложение
+                    </button>
+                  </div>
+                )}
+              </Section>
+              <Section
+                title="Кнопки"
+                count={block.buttons.length}
+                open={block.buttons.length > 0}
               >
-                {delayUnits.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {delayUnitLabels[unit]}
-                  </option>
+                {block.buttons.map((button, i) => (
+                  <div className="button-editor" key={button.id}>
+                    <input
+                      aria-label={`Текст кнопки ${i + 1}`}
+                      maxLength={64}
+                      value={button.label}
+                      onChange={(e) =>
+                        update(block.id, {
+                          buttons: block.buttons.map((b) =>
+                            b.id === button.id
+                              ? { ...b, label: e.target.value }
+                              : b,
+                          ),
+                        })
+                      }
+                    />
+                    <IconButton
+                      label={`Удалить кнопку ${i + 1}`}
+                      onClick={() =>
+                        update(block.id, {
+                          buttons: block.buttons.filter(
+                            (b) => b.id !== button.id,
+                          ),
+                        })
+                      }
+                    >
+                      <X size={14} />
+                    </IconButton>
+                  </div>
                 ))}
-              </select>
-            </div>
-          </Section>
-        )}
-        {(block.kind === "action" || block.kind === "condition") && (
-          <Section
-            title={block.kind === "action" ? "Действие" : "Условие"}
-            open
-          >
-            <label htmlFor="block-tag" className="editor-label">
-              {block.kind === "action" ? "Добавить метку" : "Проверить метку"}
-            </label>
-            <input
-              id="block-tag"
-              maxLength={80}
-              value={block.tag}
-              onChange={(e) => update(block.id, { tag: e.target.value })}
-            />
-          </Section>
-        )}
-        {block.kind !== "start" && (
-          <Section title="Переходы">
-            {outputHandles(block).map((handle) => (
-              <Transition key={handle} block={block} handle={handle} />
-            ))}
-          </Section>
-        )}
+                <button
+                  className="add-button-row"
+                  disabled={block.buttons.length >= 8}
+                  onClick={() =>
+                    update(block.id, {
+                      buttons: [
+                        ...block.buttons,
+                        { id: crypto.randomUUID(), label: "Новая кнопка" },
+                      ],
+                    })
+                  }
+                >
+                  <Plus size={15} />
+                  Добавить кнопку
+                </button>
+              </Section>
+            </>
+          )}
+          {block.kind === "delay" && (
+            <Section title="Задержка" open>
+              <label htmlFor="delay-value" className="editor-label">
+                Время ожидания
+              </label>
+              <div className="delay-fields">
+                <input
+                  id="delay-value"
+                  type="number"
+                  min={1}
+                  max={maxDelayValue(delay.unit)}
+                  step={1}
+                  value={delay.value}
+                  onChange={(e) => setDelay(Number(e.target.value), delay.unit)}
+                />
+                <select
+                  aria-label="Единица времени"
+                  value={delay.unit}
+                  onChange={(e) =>
+                    setDelay(delay.value, e.target.value as DelayUnit)
+                  }
+                >
+                  {delayUnits.map((unit) => (
+                    <option key={unit} value={unit}>
+                      {delayUnitLabels[unit]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </Section>
+          )}
+          {(block.kind === "action" || block.kind === "condition") && (
+            <Section
+              title={block.kind === "action" ? "Действие" : "Условие"}
+              open
+            >
+              <label htmlFor="block-tag" className="editor-label">
+                {block.kind === "action" ? "Добавить метку" : "Проверить метку"}
+              </label>
+              <input
+                id="block-tag"
+                maxLength={80}
+                value={block.tag}
+                onChange={(e) => update(block.id, { tag: e.target.value })}
+              />
+            </Section>
+          )}
+          {block.kind !== "start" && (
+            <Section title="Переходы">
+              {outputHandles(block).map((handle) => (
+                <Transition key={handle} block={block} handle={handle} />
+              ))}
+            </Section>
+          )}
+        </fieldset>
       </div>
       <div className="block-editor-footer">
         <button
