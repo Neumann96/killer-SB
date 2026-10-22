@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowRight,
   ChevronDown,
   Copy,
   MessageSquare,
@@ -11,7 +10,6 @@ import {
   Rows3,
   Trash2,
   Type,
-  Workflow,
   X,
 } from "lucide-react";
 import {
@@ -20,8 +18,6 @@ import {
   getDelay,
   kindLabels,
   maxDelayValue,
-  outputHandles,
-  type Block,
   type DelayUnit,
 } from "@killer-sb/domain";
 import { useEditor } from "@/lib/editor-store";
@@ -92,64 +88,6 @@ function MessageSections() {
         </button>
       ))}
     </nav>
-  );
-}
-
-function Transition({ block, handle }: { block: Block; handle: string }) {
-  const nodes = useEditor((s) => s.flow.nodes);
-  const edge = useEditor((s) =>
-    s.flow.edges.find(
-      (e) => e.source === block.id && e.sourceHandle === handle,
-    ),
-  );
-  const label =
-    handle === "next"
-      ? "Следующий блок"
-      : block.kind === "condition"
-        ? handle === "yes"
-          ? "Да"
-          : "Нет"
-        : (block.buttons.find((b) => b.id === handle)?.label ?? handle);
-  return (
-    <div className="transition-field">
-      <label htmlFor={`next-${handle}`}>{label}</label>
-      <div className="transition-row">
-        <select
-          id={`next-${handle}`}
-          value={edge?.target ?? ""}
-          onChange={(e) =>
-            e.target.value
-              ? useEditor.getState().connect(block.id, e.target.value, handle)
-              : edge && useEditor.getState().disconnect([edge.id])
-          }
-        >
-          <option value="">
-            {handle === "next" && block.kind !== "start"
-              ? "Завершить ветку"
-              : "Выберите блок"}
-          </option>
-          {nodes
-            .filter((n) => n.id !== block.id && n.kind !== "start")
-            .map((n) => (
-              <option value={n.id} key={n.id}>
-                {n.title}
-              </option>
-            ))}
-        </select>
-        <IconButton
-          label={edge ? `Открыть блок: ${label}` : `Создать блок: ${label}`}
-          onClick={() =>
-            edge
-              ? useEditor.getState().select(edge.target)
-              : useEditor
-                  .getState()
-                  .addBlock("message", undefined, block.id, handle)
-          }
-        >
-          {edge ? <ArrowRight size={16} /> : <Plus size={16} />}
-        </IconButton>
-      </div>
-    </div>
   );
 }
 
@@ -484,17 +422,6 @@ export function BlockEditor() {
                 value={block.tag}
                 onChange={(e) => update(block.id, { tag: e.target.value })}
               />
-            </Section>
-          )}
-          {block.kind !== "start" && (
-            <Section
-              title="Переходы"
-              name="transitions"
-              icon={<Workflow size={17} />}
-            >
-              {outputHandles(block).map((handle) => (
-                <Transition key={handle} block={block} handle={handle} />
-              ))}
             </Section>
           )}
         </fieldset>

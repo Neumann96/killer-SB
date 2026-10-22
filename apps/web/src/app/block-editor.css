@@ -3,8 +3,12 @@
   container-type: inline-size;
 }
 
-.block-editor-scroll {
+.block-editor-scroll,
+.block-editor-footer {
   background: #f6f7f9;
+}
+
+.block-editor-scroll {
   padding: 12px;
   scrollbar-gutter: stable;
 }
@@ -114,10 +118,6 @@
 
 .block-section-attachment {
   background: #fafbfc;
-}
-
-.block-section-transitions {
-  background: #f0f1f4;
 }
 
 .block-editor .message-input {
