@@ -247,6 +247,13 @@
   color: #17181f;
 }
 
+.block-content-picker button[data-added="true"] {
+  border-style: solid;
+  border-color: #d7dce5;
+  background: #eef0f4;
+  color: #30343e;
+}
+
 .block-content-picker svg {
   flex: 0 0 auto;
 }

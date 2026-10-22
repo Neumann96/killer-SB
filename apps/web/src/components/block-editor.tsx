@@ -17,6 +17,7 @@ import {
   getDelay,
   kindLabels,
   maxDelayValue,
+  type Block,
   type DelayUnit,
 } from "@killer-sb/domain";
 import { useEditor } from "@/lib/editor-store";
@@ -59,36 +60,128 @@ function Section({
   );
 }
 
-function MessageSections() {
+function MessageSections({
+  block,
+  editable,
+}: {
+  block: Block;
+  editable: boolean;
+}) {
+  const update = useEditor((state) => state.updateBlock);
   const sections = [
     { name: "message", label: "Сообщение", icon: MessageSquare },
     { name: "attachment", label: "Вложение", icon: Paperclip },
     { name: "buttons", label: "Кнопки", icon: Rows3 },
-  ];
+  ] as const;
+  type SectionName = (typeof sections)[number]["name"];
+  const picker = useRef<HTMLElement>(null);
+  const [requested, setRequested] = useState({
+    message: true,
+    attachment: false,
+    buttons: false,
+    focus: null as SectionName | null,
+  });
+  const visible = {
+    message: true,
+    attachment: requested.attachment || Boolean(block.attachment),
+    buttons: requested.buttons || block.buttons.length > 0,
+  };
+  useEffect(() => {
+    if (!requested.focus) return;
+    const section = picker.current
+      ?.closest(".block-editor-scroll")
+      ?.querySelector<HTMLDetailsElement>(
+        `[data-section="${requested.focus}"]`,
+      );
+    if (!section) return;
+    section.open = true;
+    section.scrollIntoView({ block: "nearest" });
+    section
+      .querySelector<HTMLElement>(
+        'textarea:not(:disabled), input:not([type="file"]):not(:disabled), button:not(:disabled)',
+      )
+      ?.focus({ preventScroll: true });
+  }, [requested]);
   return (
-    <nav className="block-content-picker" aria-label="Содержимое блока">
-      {sections.map(({ name, label, icon: Icon }) => (
-        <button
-          type="button"
-          key={name}
-          aria-controls={`block-section-${name}`}
-          onClick={(event) => {
-            const section = event.currentTarget
-              .closest(".block-editor-scroll")
-              ?.querySelector<HTMLDetailsElement>(`[data-section="${name}"]`);
-            if (!section) return;
-            section.open = true;
-            section.scrollIntoView({ block: "nearest" });
-            section
-              .querySelector<HTMLElement>("textarea, input, button")
-              ?.focus({ preventScroll: true });
-          }}
+    <>
+      <nav
+        ref={picker}
+        className="block-content-picker"
+        aria-label="Содержимое блока"
+      >
+        {sections.map(({ name, label, icon: Icon }) => (
+          <button
+            type="button"
+            key={name}
+            aria-controls={visible[name] ? `block-section-${name}` : undefined}
+            data-added={visible[name]}
+            title={visible[name] ? `Открыть: ${label}` : `Добавить: ${label}`}
+            onClick={() =>
+              setRequested((current) => ({
+                ...current,
+                [name]: true,
+                focus: name,
+              }))
+            }
+          >
+            <Icon size={17} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+      <Section
+        title="Сообщение"
+        name="message"
+        icon={<MessageSquare size={17} />}
+        open
+      >
+        <MessageEditor block={block} />
+      </Section>
+      {visible.attachment && (
+        <Section
+          title="Вложение"
+          name="attachment"
+          icon={<Paperclip size={17} />}
+          open
         >
-          <Icon size={17} />
-          <span>{label}</span>
-        </button>
-      ))}
-    </nav>
+          <AttachmentEditor block={block} editable={editable} />
+        </Section>
+      )}
+      {visible.buttons && (
+        <Section
+          title="Кнопки"
+          name="buttons"
+          icon={<Rows3 size={17} />}
+          count={block.buttons.length}
+          open
+        >
+          {block.buttons.map((button, index) => (
+            <ButtonEditor
+              key={button.id}
+              block={block}
+              button={button}
+              index={index}
+            />
+          ))}
+          <button
+            type="button"
+            className="add-button-row"
+            disabled={block.buttons.length >= 8}
+            onClick={() =>
+              update(block.id, {
+                buttons: [
+                  ...block.buttons,
+                  { id: crypto.randomUUID(), label: "Новая кнопка" },
+                ],
+              })
+            }
+          >
+            <Plus size={15} />
+            Добавить кнопку
+          </button>
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -305,60 +398,11 @@ export function BlockEditor() {
             </Section>
           )}
           {block.kind === "message" && (
-            <>
-              <MessageSections />
-              <Section
-                title="Сообщение"
-                name="message"
-                icon={<MessageSquare size={17} />}
-                open
-              >
-                <MessageEditor key={block.id} block={block} />
-              </Section>
-              <Section
-                title="Вложение"
-                name="attachment"
-                icon={<Paperclip size={17} />}
-                open={Boolean(block.attachment)}
-              >
-                <AttachmentEditor
-                  key={`${remote?.project.id}:${sheetId}:${block.id}`}
-                  block={block}
-                  editable={editable}
-                />
-              </Section>
-              <Section
-                title="Кнопки"
-                name="buttons"
-                icon={<Rows3 size={17} />}
-                count={block.buttons.length}
-                open={block.buttons.length > 0}
-              >
-                {block.buttons.map((button, index) => (
-                  <ButtonEditor
-                    key={button.id}
-                    block={block}
-                    button={button}
-                    index={index}
-                  />
-                ))}
-                <button
-                  className="add-button-row"
-                  disabled={block.buttons.length >= 8}
-                  onClick={() =>
-                    update(block.id, {
-                      buttons: [
-                        ...block.buttons,
-                        { id: crypto.randomUUID(), label: "Новая кнопка" },
-                      ],
-                    })
-                  }
-                >
-                  <Plus size={15} />
-                  Добавить кнопку
-                </button>
-              </Section>
-            </>
+            <MessageSections
+              key={`${remote?.project.id}:${sheetId}:${block.id}`}
+              block={block}
+              editable={editable}
+            />
           )}
           {block.kind === "delay" && (
             <Section title="Задержка" icon={<Icon size={17} />} open>
