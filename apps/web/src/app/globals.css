@@ -751,8 +751,8 @@ textarea {
   height: 85px !important;
 }
 .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--rose) !important;
-  stroke-width: 2px !important;
+  stroke: var(--connection-color, var(--rose)) !important;
+  stroke-width: 2.5px !important;
 }
 .react-flow__edge:hover .react-flow__edge-path {
   stroke: #8f8f9e;

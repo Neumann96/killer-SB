@@ -1,6 +1,15 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { useShallow } from "zustand/react/shallow";
 import {
   Background,
   BackgroundVariant,
@@ -14,6 +23,8 @@ import {
   useReactFlow,
   useViewport,
   useUpdateNodeInternals,
+  getBezierPath,
+  type ConnectionLineComponentProps,
   type Node,
   type NodeProps,
   type NodeChange,
@@ -38,6 +49,7 @@ import {
   transitionButtons,
   type Block,
   type BlockKind,
+  type FlowButton,
 } from "@killer-sb/domain";
 import { canChange, useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
@@ -220,16 +232,71 @@ function getNodeData(block: Block): CanvasNode["data"] {
   }
   return data;
 }
-const edgeDefaults = {
-  type: ConnectionLineType.Bezier,
-  style: { stroke: "#bfc1c8", strokeWidth: 1.5 },
-  markerEnd: {
-    type: MarkerType.ArrowClosed,
-    color: "#bfc1c8",
-    width: 16,
-    height: 16,
-  },
+function connectionAppearance(color: string) {
+  const style: CSSProperties & { "--connection-color": string } = {
+    stroke: color,
+    strokeWidth: 1.75,
+    "--connection-color": color,
+  };
+  return {
+    style,
+    markerEnd: { type: MarkerType.ArrowClosed, color, width: 16, height: 16 },
+  };
+}
+const neutralConnection = connectionAppearance("#858995");
+// Match button fills in telegram-buttons.css; reuse four marker/style variants.
+const buttonConnections = {
+  success: connectionAppearance("#27864c"),
+  danger: connectionAppearance("#d83d50"),
+  primary: connectionAppearance("#2876d0"),
 };
+function buttonConnection(
+  buttons: readonly FlowButton[] | undefined,
+  handleId: string | null | undefined,
+) {
+  const style = buttons?.find(
+    (button) => button.id === handleId && button.action !== "url",
+  )?.style;
+  return style ? buttonConnections[style] : neutralConnection;
+}
+const edgeDefaults = { type: ConnectionLineType.Bezier, ...neutralConnection };
+
+function ButtonConnectionLine({
+  fromNode,
+  fromHandle,
+  toNode,
+  toHandle,
+  fromX,
+  fromY,
+  toX,
+  toY,
+  fromPosition,
+  toPosition,
+}: ConnectionLineComponentProps<CanvasNode>) {
+  const sourceNode = fromHandle.type === "source" ? fromNode : toNode;
+  const sourceHandle = fromHandle.type === "source" ? fromHandle : toHandle;
+  const block = sourceNode?.data.block;
+  const { style } = buttonConnection(
+    block?.kind === "message" ? block.buttons : undefined,
+    sourceHandle?.id,
+  );
+  const [path] = getBezierPath({
+    sourceX: fromX,
+    sourceY: fromY,
+    targetX: toX,
+    targetY: toY,
+    sourcePosition: fromPosition,
+    targetPosition: toPosition,
+  });
+  return (
+    <path
+      className="react-flow__connection-path"
+      d={path}
+      fill="none"
+      style={style}
+    />
+  );
+}
 const fitOptions = { padding: 0.12, duration: 250 };
 const proOptions = { hideAttribution: true };
 
@@ -265,6 +332,16 @@ function CanvasInner() {
   const remote = useEditor((s) => s.remote);
   const editable = remote?.project.permissions.edit ?? true;
   const flow = useEditor((state) => state.flow);
+  const buttonSources = useEditor(
+    useShallow(
+      (state) =>
+        new Map(
+          state.flow.nodes
+            .filter((block) => block.kind === "message")
+            .map((block) => [block.id, block.buttons] as const),
+        ),
+    ),
+  );
   const selectedId = useEditor((state) => state.selectedId);
   const select = useEditor((state) => state.select);
   const [palette, setPalette] = useState(false);
@@ -289,9 +366,10 @@ function CanvasInner() {
     () =>
       flow.edges.map((edge) => ({
         ...edge,
+        ...buttonConnection(buttonSources.get(edge.source), edge.sourceHandle),
         selected: selectedEdges.includes(edge.id),
       })),
-    [flow.edges, selectedEdges],
+    [flow.edges, buttonSources, selectedEdges],
   );
   const onNodesChange = useCallback((changes: NodeChange<CanvasNode>[]) => {
     const positions = changes.flatMap((change) =>
@@ -340,6 +418,7 @@ function CanvasInner() {
         defaultEdgeOptions={edgeDefaults}
         connectionLineType={ConnectionLineType.Bezier}
         connectionLineStyle={edgeDefaults.style}
+        connectionLineComponent={ButtonConnectionLine}
         proOptions={proOptions}
         onInit={(instance) => {
           if ((ref.current?.clientWidth ?? 900) < 650)
