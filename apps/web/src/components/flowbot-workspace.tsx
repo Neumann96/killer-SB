@@ -27,6 +27,7 @@ import {
 import { serializeWorkspace, useEditor } from "@/lib/editor-store";
 import { useLocalProject } from "@/lib/use-local-project";
 import { collaborationClient } from "@/lib/collaboration-client";
+import { historyShortcut } from "@/lib/history-shortcuts";
 import { FlowCanvas } from "./flow-canvas";
 import { BlockEditor } from "./block-editor";
 import { Broadcasts } from "./broadcasts";
@@ -125,25 +126,26 @@ export function FlowbotWorkspace({ onProjects }: { onProjects(): void }) {
   }, [toast]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (
-        !(e.ctrlKey || e.metaKey) ||
-        e.altKey ||
-        e.isComposing ||
-        ((e.target as HTMLElement).closest(
-          "input, textarea, select, [contenteditable=true]",
-        ) &&
-          !(e.target as HTMLElement).closest(".block-editor")) ||
-        document.querySelector("dialog[open]")
-      )
-        return;
-      if (e.key.toLowerCase() === "z") {
+      if (!ready || !editable || page !== "editor") return;
+      const target =
+        e.target instanceof Element ? e.target : document.activeElement;
+      const action = historyShortcut(e, {
+        textField: Boolean(
+          target?.closest(
+            "input, textarea, select, [contenteditable]:not([contenteditable=false])",
+          ),
+        ),
+        blockEditor: Boolean(target?.closest(".block-editor")),
+        modalOpen: Boolean(document.querySelector("dialog[open]")),
+      });
+      if (action) {
         e.preventDefault();
-        e.shiftKey ? useEditor.getState().redo() : useEditor.getState().undo();
+        useEditor.getState()[action]();
       }
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  }, [ready, editable, page]);
   function check() {
     const problems = validateFlow(useEditor.getState().flow);
     if (problems.length) {

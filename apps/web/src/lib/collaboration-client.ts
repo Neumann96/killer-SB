@@ -99,6 +99,7 @@ export class CollaborationClient {
   private heartbeat?: ReturnType<typeof setInterval>;
   private unsubscribe?: () => void;
   private leases = new Map<string, GrantedLease>();
+  private releasing = new Set<string>();
   private selection: Promise<void> = Promise.resolve();
   private changingSheet = false;
   private cacheFailed = false;
@@ -666,12 +667,17 @@ export class CollaborationClient {
           await this.flush();
           for (const [blockId, lease] of this.leases) {
             if (blockId === id) continue;
-            await api(this.path("leases/release"), {
-              blockId,
-              editorId: this.editorId,
-              token: lease.token,
-            });
-            this.leases.delete(blockId);
+            this.releasing.add(blockId);
+            try {
+              await api(this.path("leases/release"), {
+                blockId,
+                editorId: this.editorId,
+                token: lease.token,
+              });
+              this.leases.delete(blockId);
+            } finally {
+              this.releasing.delete(blockId);
+            }
           }
           if (id !== useEditor.getState().selectedId) return;
           if (!id || !this.project.permissions.edit) {
@@ -707,6 +713,7 @@ export class CollaborationClient {
   private async renew() {
     if (this.stopped) return;
     for (const [blockId, lease] of this.leases) {
+      if (this.releasing.has(blockId)) continue;
       try {
         await api(this.path("leases/renew"), {
           blockId,
@@ -714,6 +721,12 @@ export class CollaborationClient {
           token: lease.token,
         });
       } catch (error) {
+        if (
+          this.stopped ||
+          this.releasing.has(blockId) ||
+          this.leases.get(blockId) !== lease
+        )
+          continue;
         this.remote({
           leaseState: "busy",
           leaseMessage: "Связь потеряна. Правки сохранены в браузере.",

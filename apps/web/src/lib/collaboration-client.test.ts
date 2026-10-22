@@ -68,7 +68,11 @@ async function setup() {
     flow: demoFlow,
     publication: null,
   });
-  const transport = { loseAck: false, offline: false };
+  const transport: {
+    loseAck: boolean;
+    offline: boolean;
+    renewalResponse?: () => Promise<Response>;
+  } = { loseAck: false, offline: false };
   vi.stubGlobal("fetch", async (input: string, options?: RequestInit) => {
     const parts = input.split("/"),
       action = parts.at(-1),
@@ -99,6 +103,17 @@ async function setup() {
         );
       else if (action === "release") {
         await repo.release(
+          first.user.id,
+          project.id,
+          demoFlow.id,
+          body.blockId,
+          body.editorId,
+          body.token,
+        );
+        data = { ok: true };
+      } else if (action === "renew") {
+        if (transport.renewalResponse) return transport.renewalResponse();
+        await repo.renew(
           first.user.id,
           project.id,
           demoFlow.id,
@@ -141,6 +156,37 @@ async function setup() {
   return { repo, first, project, transport, start, edit };
 }
 describe("client/server recovery contract", () => {
+  it("ignores a late renewal failure for a block already saved and released", async () => {
+    const { start, edit, transport } = await setup();
+    const client = await start();
+    await edit(client);
+    let complete!: (response: Response) => void;
+    transport.renewalResponse = () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      });
+    const renewal = (client as unknown as { renew(): Promise<void> }).renew();
+    client.select(null);
+    await vi.waitFor(() =>
+      expect(useEditor.getState().remote?.leaseState).toBe("none"),
+    );
+    complete(
+      Response.json({ error: "Lease already released" }, { status: 409 }),
+    );
+    await renewal;
+    expect(useEditor.getState().storageMessage).toBeNull();
+    expect(useEditor.getState().saveStatus).toBe("saved");
+  });
+  it("still reports renewal failures for an actively edited block", async () => {
+    const { start, edit, transport } = await setup();
+    const client = await start();
+    await edit(client);
+    transport.renewalResponse = async () =>
+      Response.json({ error: "Lease expired" }, { status: 409 });
+    await (client as unknown as { renew(): Promise<void> }).renew();
+    expect(useEditor.getState().storageMessage).toBe("Lease expired");
+    expect(useEditor.getState().remote?.leaseState).toBe("busy");
+  });
   it("does not duplicate an action after its acknowledgement is lost and the page reloads", async () => {
     const { repo, first, project, transport, start, edit } = await setup();
     const client = await start();
