@@ -1,0 +1,81 @@
+/* Bot API button styles are semantic; Telegram chooses exact shades per theme. */
+[data-button-style="success"] {
+  --button-fill: #27864c;
+  --button-stroke: #207440;
+  --button-foreground: #fff;
+  --button-port: #14562f;
+}
+[data-button-style="danger"] {
+  --button-fill: #d83d50;
+  --button-stroke: #c32f42;
+  --button-foreground: #fff;
+  --button-port: #932535;
+}
+[data-button-style="primary"] {
+  --button-fill: #2876d0;
+  --button-stroke: #2166b7;
+  --button-foreground: #fff;
+  --button-port: #184b88;
+}
+.node-button[data-button-style],
+.chat-buttons > [data-button-style],
+.chat-buttons > [data-button-style]:hover {
+  color: var(--button-foreground);
+  background: var(--button-fill);
+  border-color: var(--button-stroke);
+}
+.node-button[data-button-style] > svg {
+  color: inherit;
+}
+.node-button.has-button-port {
+  padding-right: 38px;
+}
+.node-button .button-source-handle {
+  right: 18px;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  border: 1.5px solid var(--button-port, #9a9caa);
+  background: var(--button-port, #fff);
+}
+.node-button .button-source-handle::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+}
+.flow-card.is-selected .node-button .button-source-handle {
+  border-color: var(--button-port, var(--accent));
+}
+.node-button .button-source-handle:hover {
+  background: var(--button-port, var(--accent));
+}
+.button-color-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #686f7e;
+}
+.button-color-picker {
+  display: flex;
+  gap: 7px;
+}
+.button-color-swatch {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  color: var(--button-foreground, #555b68);
+  background: var(--button-fill, #fff);
+  border: 1px solid var(--button-stroke, #cdd3de);
+  border-radius: 50%;
+}
+.button-color-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--button-stroke, #5c626f);
+  outline-offset: 2px;
+}

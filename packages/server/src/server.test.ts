@@ -262,11 +262,14 @@ describe("durable Telegram path", () => {
       node = flow.nodes[1];
     node.textFormat = "html";
     node.text = "<b>Привет, {first_name}!</b> &amp; <i>{username}</i>";
+    node.buttons[0].style = "success";
+    node.buttons[1].style = "danger";
     node.buttons.push({
       id: "site",
       label: "Сайт",
       action: "url",
       url: "https://example.com/?a=1&b=2",
+      style: "primary",
     });
     await repo.activate("42", flow);
     const update = start();
@@ -279,10 +282,13 @@ describe("durable Telegram path", () => {
       "<b>Привет, &lt;b&gt;А &amp; Б&lt;/b&gt;!</b> &amp; <i></i>",
     );
     const keyboard = sent[0].body.reply_markup.inline_keyboard;
+    expect(keyboard[0][0].style).toBe("success");
+    expect(keyboard[1][0].style).toBe("danger");
     expect(keyboard[0][0].callback_data).toBeTruthy();
     expect(keyboard[2][0]).toEqual({
       text: "Сайт",
       url: "https://example.com/?a=1&b=2",
+      style: "primary",
     });
     expect((await repo.session(key))?.waiting).toBe(true);
     expect(
@@ -325,6 +331,9 @@ describe("durable Telegram path", () => {
     await engine.drainOne(clock + 4000);
     expect(sent[0].method).toBe("sendPhoto");
     expect(sent[0].body.caption).toBe("<b>Фото</b>");
+    expect(sent[0].body.reply_markup.inline_keyboard[0][0]).not.toHaveProperty(
+      "style",
+    );
     expect(sent[0].body.parse_mode).toBe("HTML");
     expect((await repo.session(key))?.waiting).toBe(false);
     expect((await repo.session(key))?.tags).toContain("интерес к обучению");

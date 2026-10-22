@@ -418,7 +418,7 @@ describe("exclusive block leases and shared changes", () => {
   });
 });
 describe("personal persistent history", () => {
-  it("persists HTML mode and URL buttons, undoing the type change together with its arrow", async () => {
+  it("persists HTML, URL buttons and colors, undoing the type/color change with its arrow", async () => {
     const { repo, first, second, project, doc, a } = await shared();
     const lease = await repo.acquire(
       first.user.id,
@@ -436,6 +436,7 @@ describe("personal persistent history", () => {
       ...node.buttons[0],
       action: "url",
       url: "https://example.com",
+      style: "success",
     };
     after.edges = after.edges.filter(
       (edge) =>

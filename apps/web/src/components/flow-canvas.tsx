@@ -19,7 +19,6 @@ import {
   type EdgeChange,
 } from "@xyflow/react";
 import {
-  ArrowRight,
   Link,
   Clock3,
   Flag,
@@ -142,19 +141,22 @@ const FlowCard = memo(function FlowCard({
       {block.kind === "message" && block.buttons.length > 0 ? (
         <div className="node-buttons">
           {block.buttons.map((button) => (
-            <div className="node-button" key={button.id}>
+            <div
+              className={`node-button${button.action !== "url" ? " has-button-port" : ""}`}
+              data-button-style={button.style}
+              key={button.id}
+            >
               <span>{button.label || "Без названия"}</span>
               {button.action === "url" ? (
                 <Link size={13} />
               ) : (
-                <>
-                  <ArrowRight size={13} />
-                  <Handle
-                    type="source"
-                    position={Position.Right}
-                    id={button.id}
-                  />
-                </>
+                <Handle
+                  className="button-source-handle"
+                  type="source"
+                  position={Position.Right}
+                  id={button.id}
+                  title={`Соединить кнопку «${button.label || "Без названия"}» с блоком`}
+                />
               )}
             </div>
           ))}
@@ -165,10 +167,15 @@ const FlowCard = memo(function FlowCard({
             ["yes", "Да, есть"],
             ["no", "Нет метки"],
           ].map(([id, label]) => (
-            <div className="node-button" key={id}>
+            <div className="node-button has-button-port" key={id}>
               <span>{label}</span>
-              <ArrowRight size={13} />
-              <Handle type="source" position={Position.Right} id={id} />
+              <Handle
+                className="button-source-handle"
+                type="source"
+                position={Position.Right}
+                id={id}
+                title={`Соединить ветку «${label}» с блоком`}
+              />
             </div>
           ))}
         </div>

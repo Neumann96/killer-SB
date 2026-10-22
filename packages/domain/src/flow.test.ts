@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   createBlock,
+  buttonStyles,
   demoFlow,
+  flowSchema,
   nextBlock,
   publishFlow,
   validateFlow,
@@ -10,6 +12,33 @@ import {
 import { continueSimulation, startSimulation } from "./simulation";
 
 describe("publication boundary", () => {
+  it.each(buttonStyles)(
+    "preserves Telegram button style %s through JSON/publication/simulation",
+    (style) => {
+      const flow = structuredClone(demoFlow);
+      flow.nodes[1].buttons[0].style = style;
+      const restored = flowSchema.parse(JSON.parse(JSON.stringify(flow)));
+      expect(restored.nodes[1].buttons[0].style).toBe(style);
+      expect(restored.nodes[1].buttons[1]).not.toHaveProperty("style");
+      expect(validateFlow(restored)).toEqual([]);
+      expect(publishFlow(restored, null).flow.nodes[1].buttons[0].style).toBe(
+        style,
+      );
+      expect(
+        startSimulation(restored).entries.find(
+          (entry) => entry.nodeId === "welcome",
+        )?.buttons?.[0].style,
+      ).toBe(style);
+    },
+  );
+  it.each(["default", "yellow", "#ffffff"])(
+    "rejects unsupported button color %s",
+    (style) => {
+      const source = JSON.parse(JSON.stringify(demoFlow));
+      source.nodes[1].buttons[0].style = style;
+      expect(flowSchema.safeParse(source).success).toBe(false);
+    },
+  );
   it("accepts media-only messages and rejects oversized captions and non-HTTPS media", () => {
     const flow = structuredClone(demoFlow);
     const node = flow.nodes[1];

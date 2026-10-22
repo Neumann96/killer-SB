@@ -94,6 +94,7 @@ export function Simulator({
                             isTelegramUrl(button.url?.trim() ?? "") ? (
                               <a
                                 key={button.id}
+                                data-button-style={button.style}
                                 href={button.url!.trim()}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -102,7 +103,11 @@ export function Simulator({
                                 <Link size={14} />
                               </a>
                             ) : (
-                              <button key={button.id} disabled>
+                              <button
+                                key={button.id}
+                                data-button-style={button.style}
+                                disabled
+                              >
                                 {button.label}
                                 <Link size={14} />
                               </button>
@@ -114,6 +119,7 @@ export function Simulator({
                                 state.waiting?.kind !== "buttons"
                               }
                               key={button.id}
+                              data-button-style={button.style}
                               onClick={() =>
                                 setState((current) =>
                                   continueSimulation(flow, current, button.id),

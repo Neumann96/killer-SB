@@ -229,17 +229,20 @@ export class LocalEngine {
           );
         const keyboard = await Promise.all(
           (node?.buttons ?? []).map(async (button) => [
-            button.action === "url"
-              ? { text: button.label, url: button.url!.trim() }
-              : {
-                  text: button.label,
-                  callback_data: await this.repo.ticket({
-                    sessionId: job.session_id,
-                    runId: session.runId,
-                    nodeId: node!.id,
-                    handle: button.id,
+            {
+              text: button.label,
+              ...(button.style ? { style: button.style } : {}),
+              ...(button.action === "url"
+                ? { url: button.url!.trim() }
+                : {
+                    callback_data: await this.repo.ticket({
+                      sessionId: job.session_id,
+                      runId: session.runId,
+                      nodeId: node!.id,
+                      handle: button.id,
+                    }),
                   }),
-                },
+            },
           ]),
         );
         const params: Record<string, unknown> = {

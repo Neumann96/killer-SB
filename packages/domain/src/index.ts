@@ -53,6 +53,13 @@ export const attachmentSchema = z.object({
   mimeType: z.string().max(100).optional(),
 });
 export type Attachment = z.infer<typeof attachmentSchema>;
+export const buttonStyles = ["success", "danger", "primary"] as const;
+export type ButtonStyle = (typeof buttonStyles)[number];
+export const buttonStyleLabels: Record<ButtonStyle, string> = {
+  success: "Зелёный",
+  danger: "Красный",
+  primary: "Синий",
+};
 export const blockSchema = z.object({
   id: z.string().min(1),
   kind: blockKindSchema,
@@ -69,6 +76,7 @@ export const blockSchema = z.object({
         label: z.string().max(64),
         action: z.enum(["transition", "url"]).optional(),
         url: z.string().max(2048).optional(),
+        style: z.enum(buttonStyles).optional(),
       }),
     )
     .max(8),

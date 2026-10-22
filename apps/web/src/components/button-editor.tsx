@@ -1,7 +1,12 @@
 "use client";
 
-import { ArrowRight, Link, X } from "lucide-react";
-import type { Block, FlowButton } from "@killer-sb/domain";
+import { ArrowRight, Check, Link, X } from "lucide-react";
+import {
+  buttonStyles,
+  buttonStyleLabels,
+  type Block,
+  type FlowButton,
+} from "@killer-sb/domain";
 import { isTelegramUrl } from "@killer-sb/domain/telegram-text";
 import { useEditor } from "@/lib/editor-store";
 import { IconButton } from "./ui";
@@ -75,6 +80,29 @@ export function ButtonEditor({
           Открыть ссылку
         </button>
       </div>
+      <div className="button-color-field">
+        <span>Цвет</span>
+        <div
+          className="button-color-picker"
+          role="group"
+          aria-label={`Цвет кнопки ${index + 1}`}
+        >
+          {[undefined, ...buttonStyles].map((style) => (
+            <button
+              key={style ?? "default"}
+              type="button"
+              className="button-color-swatch"
+              data-button-style={style}
+              title={style ? buttonStyleLabels[style] : "По умолчанию"}
+              aria-label={style ? buttonStyleLabels[style] : "По умолчанию"}
+              aria-pressed={button.style === style}
+              onClick={() => patch({ style })}
+            >
+              {button.style === style && <Check size={15} strokeWidth={2.5} />}
+            </button>
+          ))}
+        </div>
+      </div>
       {isUrl ? (
         <div className="button-url-field">
           <label htmlFor={`button-url-${button.id}`}>Ссылка</label>
@@ -95,7 +123,7 @@ export function ButtonEditor({
           <ArrowRight size={14} />
           {target
             ? `Переход: ${target}`
-            : "Проведите стрелку от кнопки к нужному блоку на схеме."}
+            : "Потяните кружок справа на кнопке к нужному блоку."}
         </p>
       )}
     </div>

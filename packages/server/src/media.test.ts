@@ -197,6 +197,8 @@ it("uploads to Telegram with caption/keyboard once and reuses the bot-scoped fil
   flow.nodes[1].attachment = attachment;
   flow.nodes[1].textFormat = "html";
   flow.nodes[1].text = "<b>Привет, {first_name}!</b>";
+  flow.nodes[1].buttons[0].style = "success";
+  flow.nodes[1].buttons[1].style = "primary";
   await repo.saveBot(
     "42",
     "Test",
@@ -224,6 +226,14 @@ it("uploads to Telegram with caption/keyboard once and reuses the bot-scoped fil
       expect(
         JSON.parse(String(form.get("reply_markup"))).inline_keyboard,
       ).toHaveLength(2);
+      expect(
+        JSON.parse(String(form.get("reply_markup"))).inline_keyboard[0][0]
+          .style,
+      ).toBe("success");
+      expect(
+        JSON.parse(String(form.get("reply_markup"))).inline_keyboard[1][0]
+          .style,
+      ).toBe("primary");
       expect((form.get("photo") as File).name).toBe("Снимок.png");
       calls.push({ type, body: null });
     } else calls.push({ type, body: JSON.parse(String(init!.body)) });
@@ -257,6 +267,12 @@ it("uploads to Telegram with caption/keyboard once and reuses the bot-scoped fil
   expect(calls).toHaveLength(2);
   expect(calls[0].type).toContain("multipart/form-data");
   expect(calls[1].body.photo).toBe("telegram-file-id");
+  expect(calls[1].body.reply_markup.inline_keyboard[0][0].style).toBe(
+    "success",
+  );
+  expect(calls[1].body.reply_markup.inline_keyboard[1][0].style).toBe(
+    "primary",
+  );
   expect(
     await store.telegramFile(attachment.mediaId!, "other-bot", "image"),
   ).toBeNull();
