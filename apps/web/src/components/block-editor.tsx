@@ -181,7 +181,7 @@ export function BlockEditor() {
       aria-label="Редактор блока"
     >
       <div
-        className="panel-resize-handle"
+        className={`panel-resize-handle accent-${accent}`}
         role="separator"
         aria-label="Ширина настроек блока"
         aria-orientation="vertical"

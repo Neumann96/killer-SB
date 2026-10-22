@@ -319,7 +319,10 @@
 }
 .panel-resize-handle:hover::after,
 .panel-resize-handle:focus-visible::after {
-  background: var(--rose);
+  background: var(--accent);
+}
+.panel-resize-handle:focus-visible {
+  outline-color: var(--accent);
 }
 .block-editor-top {
   display: flex;
