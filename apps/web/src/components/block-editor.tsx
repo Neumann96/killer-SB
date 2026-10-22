@@ -284,15 +284,21 @@ export function BlockEditor() {
           {block.kind === "start" && (
             <Section title="Условие запуска" icon={<Icon size={17} />} open>
               <label className="editor-label" htmlFor="start-command">
-                Команда
+                Команды и теги
               </label>
               <input
                 id="start-command"
                 value={block.text}
-                maxLength={100}
+                maxLength={2048}
+                placeholder="/start; /lesson; promo"
+                aria-describedby="start-command-help"
                 onChange={(e) => update(block.id, { text: e.target.value })}
               />
-              <p className="editor-help">Например, /start или /lesson.</p>
+              <p className="editor-help" id="start-command-help">
+                Разделяйте через ; — сработает любой вариант. Например: /start;
+                /lesson; promo. Тег promo также сработает при входе по ссылке с
+                start=promo. /start принимает любую метку входа.
+              </p>
             </Section>
           )}
           {block.kind === "message" && (

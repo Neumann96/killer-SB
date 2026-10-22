@@ -736,20 +736,6 @@ textarea {
   color: #b0b0bc;
   font-size: 8px;
 }
-.react-flow__minimap {
-  border: 1px solid #e5e5eb;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: none;
-  bottom: 6px !important;
-  right: 6px !important;
-  width: 136px !important;
-  height: 85px !important;
-}
-.react-flow__minimap svg {
-  width: 136px !important;
-  height: 85px !important;
-}
 .react-flow__edge.selected .react-flow__edge-path {
   stroke: var(--connection-color, var(--rose)) !important;
   stroke-width: 2.5px !important;
@@ -1737,6 +1723,21 @@ textarea {
   align-items: center;
   padding: 17px 0;
 }
+.test-start {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.test-start .editor-label {
+  margin: 0;
+}
+.test-start input {
+  width: 100%;
+  min-width: 0;
+}
+.test-start .button {
+  justify-self: start;
+}
 .test-stat > span {
   font-size: 10px;
   color: #9999aa;
@@ -2169,11 +2170,6 @@ textarea {
   }
   .simulator-layout {
     grid-template-columns: 1fr 230px;
-  }
-  .canvas .react-flow__minimap {
-    right: auto !important;
-    left: 8px;
-    bottom: 70px !important;
   }
 }
 @media (max-width: 650px) {

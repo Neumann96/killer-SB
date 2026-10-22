@@ -6,6 +6,7 @@ import {
   type Block,
 } from "./index";
 import { renderMessageText, type TextFormat } from "./telegram-text";
+import { matchesStartTrigger, parseStartTriggers } from "./start-triggers";
 
 export type SimulationEntry = {
   type: "message" | "system" | "user";
@@ -27,6 +28,7 @@ function walk(
   flow: Flow,
   nodeId: string | undefined,
   previous: Simulation,
+  startInput?: string,
 ): Simulation {
   const state: Simulation = {
     ...previous,
@@ -83,7 +85,7 @@ function walk(
       state.entries.push({
         type: "system",
         nodeId: node.id,
-        text: `Старт по команде ${node.text}`,
+        text: `Старт по условию ${startInput ?? parseStartTriggers(node.text)[0] ?? ""}`,
       });
     node = nextBlock(flow, node.id);
   }
@@ -97,14 +99,31 @@ function walk(
   return state;
 }
 
-export function startSimulation(flow: Flow): Simulation {
-  return walk(flow, flow.nodes.find((node) => node.kind === "start")?.id, {
+export function startSimulation(flow: Flow, input?: string): Simulation {
+  const start = flow.nodes.find((node) => node.kind === "start");
+  const text = input ?? parseStartTriggers(start?.text ?? "")[0] ?? "";
+  const initial: Simulation = {
     entries: [],
     waiting: null,
     tags: [],
     steps: 0,
     ended: false,
-  });
+  };
+  if (!start || !matchesStartTrigger(start.text, text)) {
+    return {
+      ...initial,
+      ended: true,
+      entries: [
+        {
+          type: "system",
+          text: start
+            ? "Условие запуска не совпало. Воронка не запущена."
+            : "Не найден стартовый блок.",
+        },
+      ],
+    };
+  }
+  return walk(flow, start.id, initial, text.trim());
 }
 
 export function continueSimulation(

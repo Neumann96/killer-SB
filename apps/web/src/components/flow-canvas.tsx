@@ -16,7 +16,6 @@ import {
   ConnectionLineType,
   Handle,
   MarkerType,
-  MiniMap,
   Position,
   ReactFlow,
   ReactFlowProvider,
@@ -464,15 +463,6 @@ function CanvasInner() {
           color="#d6d7dc"
           gap={22}
           size={1}
-        />
-        <MiniMap
-          position="bottom-right"
-          pannable
-          zoomable
-          nodeColor="#e4e4e8"
-          nodeStrokeColor="#c5c5cd"
-          maskColor="rgba(249,249,250,.75)"
-          ariaLabel="Мини-карта сценария"
         />
       </ReactFlow>
       <div className="add-block-wrap">

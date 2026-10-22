@@ -98,6 +98,57 @@ describe("token protection", () => {
   });
 });
 describe("durable Telegram path", () => {
+  it.each([
+    "/lesson@flowbot_test",
+    "/help",
+    "promo",
+    "/start@flowbot_test promo",
+    "/start campaign",
+  ])(
+    "starts once for alternative %s and ignores unrelated inputs without cancelling work",
+    async (input) => {
+      const { repo, engine, key, sent, clock } = await setup();
+      const flow = structuredClone(demoFlow);
+      flow.nodes[0].text = "/lesson; /help; promo; /start campaign; promo;";
+      await repo.activate("42", flow);
+      await engine.ingest("42", {
+        ...start(),
+        message: { ...start().message, text: input },
+      });
+      const session = await repo.session(key);
+      expect(session?.nodeId).toBe("start");
+      await engine.ingest("42", {
+        ...start(2),
+        message: { ...start().message, text: "/start unrelated" },
+      });
+      expect((await repo.session(key))?.runId).toBe(session?.runId);
+      const pending = await repo.db
+        .prepare("SELECT count(*) AS n FROM jobs WHERE state='pending'")
+        .get();
+      expect(Number(pending?.n)).toBe(1);
+      await engine.drainOne(clock);
+      await engine.drainOne(clock + 2000);
+      expect(sent.filter((call) => call.method === "sendMessage")).toHaveLength(
+        1,
+      );
+      await engine.ingest("42", {
+        ...start(3),
+        message: { ...start().message, text: "/stop@flowbot_test" },
+      });
+      expect((await repo.session(key))?.stopped).toBe(true);
+      await engine.ingest("42", {
+        ...start(4),
+        message: { ...start().message, text: "/unknown" },
+      });
+      expect((await repo.session(key))?.stopped).toBe(true);
+      await engine.ingest("42", {
+        ...start(5),
+        message: { ...start().message, text: input },
+      });
+      expect((await repo.session(key))?.stopped).toBe(false);
+      expect((await repo.session(key))?.runId).not.toBe(session?.runId);
+    },
+  );
   it.each<[DelayUnit, number]>([
     ["seconds", 2000],
     ["minutes", 120000],

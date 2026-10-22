@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
   delayDurationMs,
+  matchesStartTrigger,
+  normalizeStartInput,
   nextBlock,
   transitionButtons,
 } from "@killer-sb/domain";
@@ -48,17 +50,10 @@ export class LocalEngine {
         const key = this.repo.sessionKey(botId, message.chat.id);
         const previous = await this.repo.session(key);
         const flow = (await this.repo.publication(bot.active_flow))!.flow;
-        const command = message.text.trim().replace(/^\/(\w+)@\w+/, "/$1");
+        const command = normalizeStartInput(message.text);
         const start = flow.nodes.find((n) => n.kind === "start");
         const stopped = command === "/stop";
-        if (
-          !stopped &&
-          (!start ||
-            !(
-              command === start.text.trim() ||
-              (start.text.trim() === "/start" && command.startsWith("/start "))
-            ))
-        )
+        if (!stopped && (!start || !matchesStartTrigger(start.text, command)))
           return;
         const session: Session = {
           chatId: message.chat.id,

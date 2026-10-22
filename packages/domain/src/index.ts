@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { isTelegramUrl, parseTelegramText } from "./telegram-text";
+import { normalizeStartInput, parseStartTriggers } from "./start-triggers";
+export {
+  matchesStartTrigger,
+  normalizeStartInput,
+  parseStartTriggers,
+} from "./start-triggers";
 
 export const blockKindSchema = z.enum([
   "start",
@@ -350,11 +356,25 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     if (
       (node.kind === "start" ||
         (node.kind === "message" && !node.attachment?.url)) &&
-      !node.text.trim()
+      (node.kind === "start"
+        ? !parseStartTriggers(node.text).length
+        : !node.text.trim())
     ) {
       issues.push({
         nodeId: node.id,
         message: `«${node.title}»: добавьте ${node.kind === "start" ? "команду входа" : "текст сообщения"}.`,
+      });
+    }
+    if (
+      node.kind === "start" &&
+      parseStartTriggers(node.text).some(
+        (value) => normalizeStartInput(value) === "/stop",
+      )
+    ) {
+      issues.push({
+        nodeId: node.id,
+        message:
+          "Команда /stop зарезервирована для остановки бота. Уберите её из условий запуска.",
       });
     }
     if (node.attachment) {

@@ -11,7 +11,7 @@ import {
   Tag,
   Link,
 } from "lucide-react";
-import { type Flow } from "@killer-sb/domain";
+import { parseStartTriggers, type Flow } from "@killer-sb/domain";
 import {
   continueSimulation,
   startSimulation,
@@ -27,7 +27,13 @@ export function Simulator({
   flow: Flow;
   onClose: () => void;
 }) {
-  const [state, setState] = useState(() => startSimulation(flow));
+  const [startInput, setStartInput] = useState(
+    () =>
+      parseStartTriggers(
+        flow.nodes.find((node) => node.kind === "start")?.text ?? "",
+      )[0] ?? "",
+  );
+  const [state, setState] = useState(() => startSimulation(flow, startInput));
   const conversation = useRef<HTMLDivElement>(null);
   useEffect(() => {
     conversation.current?.scrollTo({
@@ -154,7 +160,9 @@ export function Simulator({
             ) : state.ended ? (
               <span>
                 <CheckCheck size={15} />
-                Тестовая ветка завершена
+                {state.steps
+                  ? "Тестовая ветка завершена"
+                  : "Воронка не запущена"}
               </span>
             ) : (
               <span>Выберите кнопку в сообщении</span>
@@ -172,6 +180,27 @@ export function Simulator({
             Тест выполняется здесь, без отправки в Telegram. Задержку можно
             пропустить.
           </p>
+          <form
+            className="test-start"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setState(startSimulation(flow, startInput));
+            }}
+          >
+            <label className="editor-label" htmlFor="test-start-command">
+              Команда или тег для теста
+            </label>
+            <input
+              id="test-start-command"
+              value={startInput}
+              maxLength={2048}
+              onChange={(event) => setStartInput(event.target.value)}
+            />
+            <button className="button" type="submit">
+              <RotateCcw size={15} />
+              Начать заново
+            </button>
+          </form>
           <div className="test-stat">
             <span>Пройдено блоков</span>
             <strong>{state.steps}</strong>
@@ -191,13 +220,6 @@ export function Simulator({
               <small>Пока нет меток</small>
             )}
           </div>
-          <button
-            className="button"
-            onClick={() => setState(startSimulation(flow))}
-          >
-            <RotateCcw size={15} />
-            Начать заново
-          </button>
         </aside>
       </div>
     </Dialog>

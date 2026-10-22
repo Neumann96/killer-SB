@@ -833,9 +833,6 @@
   .block-editor-footer {
     padding: 11px 17px;
   }
-  .flowbot-shell .canvas .react-flow__minimap {
-    display: none;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .flowbot-shell {
