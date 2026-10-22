@@ -99,6 +99,7 @@ export function BlockEditor() {
   const block = useEditor((s) =>
     s.flow.nodes.find((n) => n.id === s.selectedId),
   );
+  const blockId = block?.id;
   const update = useEditor((s) => s.updateBlock);
   const [width, setWidth] = useState(420);
   const drag = useRef<{ x: number; width: number } | null>(null);
@@ -124,6 +125,30 @@ export function BlockEditor() {
       setWidth(clamp(saved || 420));
     } catch {}
   }, []);
+  useEffect(() => {
+    if (!blockId) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.shiftKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const state = useEditor.getState();
+      if (!state.ready || state.selectedId !== blockId) return;
+      event.preventDefault();
+      state.select(null);
+    };
+    // Let nested editors handle Escape before closing the entire inspector.
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [blockId]);
   useEffect(() => {
     const move = (e: PointerEvent) => {
       if (drag.current)
@@ -231,6 +256,7 @@ export function BlockEditor() {
           </IconButton>
           <IconButton
             label="Закрыть настройки блока"
+            title="Закрыть настройки блока (Esc)"
             onClick={() => useEditor.getState().select(null)}
           >
             <X size={18} />
@@ -378,6 +404,7 @@ export function BlockEditor() {
       <div className="block-editor-footer">
         <button
           className="button button-dark"
+          title="Сохранить и закрыть (Esc)"
           onClick={() => useEditor.getState().select(null)}
         >
           Готово
