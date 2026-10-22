@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Manrope — UI typography and outlined brand f
+
+Source: https://github.com/sharanda/manrope, installed through @fontsource-variable/manrope 5.3.0. Copyright 2019 The Manrope Project Authors. The source font is licensed under SIL Open Font License 1.1; its complete notice is preserved in [Manrope-OFL.txt](docs/licenses/Manrope-OFL.txt). Brand assets use an outlined glyph with the same italic treatment as the existing interface.
+
 ## @xyflow/react 12.12.0 — React Flow
 
 Source: https://github.com/xyflow/xyflow/tree/main/packages/react
