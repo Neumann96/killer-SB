@@ -56,6 +56,7 @@ import {
   publishFlow,
   readWorkspace,
   emptyFlow,
+  outputHandles,
   type Sheet,
   type SavedWorkspace,
   type Block,
@@ -203,17 +204,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!node || JSON.stringify(patch) === "{}") return;
     const updated = { ...node, ...patch };
     if (JSON.stringify(updated) === JSON.stringify(node)) return;
-    const handles = updated.buttons.map((button) => button.id);
+    const handles = outputHandles(updated);
     const flow = {
       ...state.flow,
       nodes: state.flow.nodes.map((item) => (item.id === id ? updated : item)),
       edges: patch.buttons
         ? state.flow.edges.filter(
-            (edge) =>
-              edge.source !== id ||
-              (handles.length
-                ? handles.includes(edge.sourceHandle)
-                : edge.sourceHandle === "next"),
+            (edge) => edge.source !== id || handles.includes(edge.sourceHandle),
           )
         : state.flow.edges,
     };

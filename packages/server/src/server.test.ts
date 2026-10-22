@@ -256,6 +256,82 @@ describe("durable Telegram path", () => {
     expect(sent[0].body.caption).toContain("Алексей");
     expect(sent[0].body.reply_markup.inline_keyboard).toHaveLength(2);
   });
+  it("sends mixed URL/callback buttons and HTML, escaping subscriber data", async () => {
+    const { repo, engine, sent, key, clock } = await setup();
+    const flow = structuredClone(demoFlow),
+      node = flow.nodes[1];
+    node.textFormat = "html";
+    node.text = "<b>Привет, {first_name}!</b> &amp; <i>{username}</i>";
+    node.buttons.push({
+      id: "site",
+      label: "Сайт",
+      action: "url",
+      url: "https://example.com/?a=1&b=2",
+    });
+    await repo.activate("42", flow);
+    const update = start();
+    update.message.from.first_name = "<b>А & Б</b>";
+    await engine.ingest("42", update);
+    await engine.drainOne(clock);
+    await engine.drainOne(clock + 2000);
+    expect(sent[0].body.parse_mode).toBe("HTML");
+    expect(sent[0].body.text).toBe(
+      "<b>Привет, &lt;b&gt;А &amp; Б&lt;/b&gt;!</b> &amp; <i></i>",
+    );
+    const keyboard = sent[0].body.reply_markup.inline_keyboard;
+    expect(keyboard[0][0].callback_data).toBeTruthy();
+    expect(keyboard[2][0]).toEqual({
+      text: "Сайт",
+      url: "https://example.com/?a=1&b=2",
+    });
+    expect((await repo.session(key))?.waiting).toBe(true);
+    expect(
+      (await repo.db.prepare("SELECT COUNT(*) AS n FROM tickets").get())?.n,
+    ).toBe(2);
+    await engine.ingest("42", {
+      update_id: 2,
+      callback_query: {
+        id: "callback",
+        from: { id: 123 },
+        message: { chat: { id: 123, type: "private" } },
+        data: keyboard[1][0].callback_data,
+      },
+    });
+    expect((await repo.session(key))?.nodeId).toBe("price");
+  });
+  it("continues after a message containing only URL buttons instead of waiting forever", async () => {
+    const { repo, engine, sent, key, clock } = await setup();
+    const flow = structuredClone(demoFlow);
+    flow.nodes = flow.nodes.filter((node) =>
+      ["start", "welcome", "tag"].includes(node.id),
+    );
+    flow.nodes[1].buttons = [
+      { id: "site", label: "Сайт", action: "url", url: "https://example.com" },
+    ];
+    flow.nodes[1].textFormat = "html";
+    flow.nodes[1].text = "<b>Фото</b>";
+    flow.nodes[1].attachment = {
+      kind: "image",
+      url: "https://example.com/a.png",
+    };
+    flow.edges = [
+      { id: "start", source: "start", target: "welcome", sourceHandle: "next" },
+      { id: "next", source: "welcome", target: "tag", sourceHandle: "next" },
+    ];
+    await repo.activate("42", flow);
+    await engine.ingest("42", start());
+    await engine.drainOne(clock);
+    await engine.drainOne(clock + 2000);
+    await engine.drainOne(clock + 4000);
+    expect(sent[0].method).toBe("sendPhoto");
+    expect(sent[0].body.caption).toBe("<b>Фото</b>");
+    expect(sent[0].body.parse_mode).toBe("HTML");
+    expect((await repo.session(key))?.waiting).toBe(false);
+    expect((await repo.session(key))?.tags).toContain("интерес к обучению");
+    expect(
+      (await repo.db.prepare("SELECT COUNT(*) AS n FROM tickets").get())?.n,
+    ).toBe(0);
+  });
   it("shares per-chat/per-bot budgets and allows only one local worker lease", async () => {
     const { repo, key } = await setup();
     expect(await repo.lease("a")).toBe(true);

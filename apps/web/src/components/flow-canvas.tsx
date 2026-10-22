@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
@@ -12,6 +12,7 @@ import {
   ReactFlowProvider,
   useReactFlow,
   useViewport,
+  useUpdateNodeInternals,
   type Node,
   type NodeProps,
   type NodeChange,
@@ -19,6 +20,7 @@ import {
 } from "@xyflow/react";
 import {
   ArrowRight,
+  Link,
   Clock3,
   Flag,
   GitBranch,
@@ -33,11 +35,13 @@ import {
 import {
   formatDelay,
   kindLabels,
+  transitionButtons,
   type Block,
   type BlockKind,
 } from "@killer-sb/domain";
 import { canChange, useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
+import { TelegramText } from "./telegram-text";
 
 export const kindIcons = {
   start: Flag,
@@ -53,6 +57,13 @@ const FlowCard = memo(function FlowCard({
   selected,
 }: NodeProps<CanvasNode>) {
   const { block } = data;
+  const updateInternals = useUpdateNodeInternals();
+  const handles = transitionButtons(block)
+    .map((button) => button.id)
+    .join(":");
+  useEffect(() => {
+    updateInternals(block.id);
+  }, [block.id, handles, updateInternals]);
   const busyName = useEditor(
     (state) =>
       state.remote?.leases.find(
@@ -100,7 +111,10 @@ const FlowCard = memo(function FlowCard({
         )}
         {(block.kind === "message" || block.kind === "start") && (
           <p className={block.kind === "start" ? "command" : ""}>
-            {block.text || "Добавьте текст сообщения"}
+            <TelegramText
+              text={block.text || "Добавьте текст сообщения"}
+              format={block.kind === "message" ? block.textFormat : "plain"}
+            />
           </p>
         )}
         {block.kind === "delay" && (
@@ -130,8 +144,18 @@ const FlowCard = memo(function FlowCard({
           {block.buttons.map((button) => (
             <div className="node-button" key={button.id}>
               <span>{button.label || "Без названия"}</span>
-              <ArrowRight size={13} />
-              <Handle type="source" position={Position.Right} id={button.id} />
+              {button.action === "url" ? (
+                <Link size={13} />
+              ) : (
+                <>
+                  <ArrowRight size={13} />
+                  <Handle
+                    type="source"
+                    position={Position.Right}
+                    id={button.id}
+                  />
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -151,7 +175,12 @@ const FlowCard = memo(function FlowCard({
       ) : (
         <Handle type="source" position={Position.Right} id="next" />
       )}
-      {!(block.kind === "message" && block.buttons.length) &&
+      {block.kind === "message" &&
+        block.buttons.length > 0 &&
+        !transitionButtons(block).length && (
+          <Handle type="source" position={Position.Right} id="next" />
+        )}
+      {!(block.kind === "message" && transitionButtons(block).length) &&
         block.kind !== "condition" && (
           <button
             type="button"
@@ -236,18 +265,16 @@ function CanvasInner() {
   const { screenToFlowPosition, setCenter } = useReactFlow();
   const nodes = useMemo(
     () =>
-      flow.nodes.map(
-        (block): CanvasNode => ({
-          id: block.id,
-          type: "block",
-          position: block.position,
-          data: getNodeData(block),
-          selected: block.id === selectedId,
-          deletable: block.kind !== "start" && canChange([block.id]),
-          draggable: canChange([block.id]),
-          connectable: editable && canChange([block.id]),
-        }),
-      ),
+      flow.nodes.map((block): CanvasNode => ({
+        id: block.id,
+        type: "block",
+        position: block.position,
+        data: getNodeData(block),
+        selected: block.id === selectedId,
+        deletable: block.kind !== "start" && canChange([block.id]),
+        draggable: canChange([block.id]),
+        connectable: editable && canChange([block.id]),
+      })),
     [flow.nodes, selectedId, remote, editable],
   );
   const edges = useMemo(

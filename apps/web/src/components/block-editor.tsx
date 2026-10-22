@@ -9,7 +9,6 @@ import {
   Plus,
   Rows3,
   Trash2,
-  Type,
   X,
 } from "lucide-react";
 import {
@@ -24,6 +23,8 @@ import { useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 import { kindIcons } from "./flow-canvas";
 import { AttachmentEditor } from "./attachment-editor";
+import { MessageEditor } from "./message-editor";
+import { ButtonEditor } from "./button-editor";
 
 function Section({
   title,
@@ -277,34 +278,7 @@ export function BlockEditor() {
                 icon={<MessageSquare size={17} />}
                 open
               >
-                <div className="message-input">
-                  <textarea
-                    aria-label="Текст сообщения"
-                    rows={7}
-                    maxLength={block.attachment ? 1024 : 4096}
-                    value={block.text}
-                    placeholder="Введите текст сообщения"
-                    onChange={(e) => update(block.id, { text: e.target.value })}
-                  />
-                  <div className="message-input-footer">
-                    <button
-                      type="button"
-                      disabled={
-                        block.text.length + "{first_name}".length >
-                        (block.attachment ? 1024 : 4096)
-                      }
-                      onClick={() =>
-                        update(block.id, { text: `${block.text}{first_name}` })
-                      }
-                    >
-                      <Type size={13} />
-                      Вставить имя
-                    </button>
-                    <span>
-                      {block.text.length} / {block.attachment ? 1024 : 4096}
-                    </span>
-                  </div>
-                </div>
+                <MessageEditor key={block.id} block={block} />
               </Section>
               <Section
                 title="Вложение"
@@ -325,38 +299,13 @@ export function BlockEditor() {
                 count={block.buttons.length}
                 open={block.buttons.length > 0}
               >
-                {block.buttons.map((button, i) => (
-                  <div className="button-editor" key={button.id}>
-                    <span className="button-position" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <input
-                      aria-label={`Текст кнопки ${i + 1}`}
-                      maxLength={64}
-                      value={button.label}
-                      onChange={(e) =>
-                        update(block.id, {
-                          buttons: block.buttons.map((b) =>
-                            b.id === button.id
-                              ? { ...b, label: e.target.value }
-                              : b,
-                          ),
-                        })
-                      }
-                    />
-                    <IconButton
-                      label={`Удалить кнопку ${i + 1}`}
-                      onClick={() =>
-                        update(block.id, {
-                          buttons: block.buttons.filter(
-                            (b) => b.id !== button.id,
-                          ),
-                        })
-                      }
-                    >
-                      <X size={14} />
-                    </IconButton>
-                  </div>
+                {block.buttons.map((button, index) => (
+                  <ButtonEditor
+                    key={button.id}
+                    block={block}
+                    button={button}
+                    index={index}
+                  />
                 ))}
                 <button
                   className="add-button-row"

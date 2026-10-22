@@ -1,10 +1,19 @@
-import { formatDelay, nextBlock, type Flow, type Block } from "./index";
+import {
+  formatDelay,
+  nextBlock,
+  transitionButtons,
+  type Flow,
+  type Block,
+} from "./index";
+import { renderMessageText, type TextFormat } from "./telegram-text";
 
 export type SimulationEntry = {
   type: "message" | "system" | "user";
   text: string;
   nodeId?: string;
   attachment?: Block["attachment"];
+  textFormat?: TextFormat;
+  buttons?: Block["buttons"];
 };
 export type Simulation = {
   entries: SimulationEntry[];
@@ -35,11 +44,14 @@ function walk(
         type: "message",
         nodeId: node.id,
         attachment: node.attachment,
-        text: node.text
-          .replaceAll("{first_name}", "Александр")
-          .replaceAll("{username}", "alex_demo"),
+        textFormat: node.textFormat,
+        buttons: node.buttons,
+        text: renderMessageText(node.text, node.textFormat, {
+          first_name: "Александр",
+          username: "alex_demo",
+        }),
       });
-      if (node.buttons.length) {
+      if (transitionButtons(node).length) {
         state.waiting = { nodeId: node.id, kind: "buttons" };
         return state;
       }
@@ -104,7 +116,11 @@ export function continueSimulation(
   const node = flow.nodes.find((item) => item.id === previous.waiting!.nodeId);
   if (!node) return previous;
   const button = node.buttons.find((item) => item.id === handle);
-  if (previous.waiting.kind === "buttons" && !button) return previous;
+  if (
+    previous.waiting.kind === "buttons" &&
+    (!button || button.action === "url")
+  )
+    return previous;
   const entry: SimulationEntry =
     previous.waiting.kind === "delay"
       ? { type: "system", text: "Ожидание пропущено в тесте" }

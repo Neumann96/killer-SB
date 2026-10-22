@@ -8,6 +8,203 @@
   background: #f6f7f9;
 }
 
+.block-editor .message-input-footer {
+  gap: 8px;
+}
+.block-editor .message-input-footer .html-mode-toggle {
+  margin-left: auto;
+  padding: 3px 6px;
+  border: 1px solid #d6dbe3;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.block-editor .message-input-footer .html-mode-toggle.active {
+  color: #202228;
+  border-color: #969ca8;
+  background: #e9ecf1;
+}
+.message-format-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 9px;
+}
+.message-format-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #d8dce5;
+  border-radius: 5px;
+  background: #fff;
+  color: #626a7b;
+}
+.message-format-toolbar button:hover {
+  background: #f0f2f5;
+  color: #24262c;
+}
+.message-link-editor {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+.message-link-editor label {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: #686f7e;
+}
+.message-preview {
+  margin-top: 12px;
+  border: 1px solid #dce1e8;
+  border-radius: 6px;
+  background: #f8f9fb;
+}
+.message-preview > summary {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #5e6676;
+  cursor: pointer;
+}
+.message-preview > div {
+  border-top: 1px solid #e2e6ec;
+  padding: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.message-format-error {
+  color: #b53b59;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+.telegram-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.telegram-pre {
+  display: block;
+  white-space: pre-wrap;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 4px;
+  background: #24262c0a;
+  font-family: monospace;
+}
+.telegram-text code {
+  font-size: 0.92em;
+  background: #24262c0a;
+  border-radius: 3px;
+  padding: 1px 3px;
+}
+.telegram-quote {
+  display: block;
+  margin: 6px 0;
+  padding-left: 10px;
+  border-left: 3px solid #9ba3b2;
+}
+.telegram-text a,
+.telegram-inline-link {
+  color: #3878ad;
+  text-decoration: underline;
+}
+.telegram-spoiler {
+  display: inline;
+  border-radius: 3px;
+  background: #e3e6ec;
+}
+.telegram-spoiler > summary {
+  display: inline;
+  cursor: pointer;
+  color: #78818f;
+}
+.telegram-spoiler[open] > summary {
+  display: none;
+}
+.telegram-spoiler-static {
+  border-radius: 3px;
+  background: #e3e6ec;
+  color: #687080;
+}
+.button-settings {
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid #d4dae4;
+  border-radius: 7px;
+  background: #fff;
+}
+.block-editor .button-settings .button-editor {
+  margin: 0 0 9px;
+  background: #fafbfc;
+}
+.button-action-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #e0e4ea;
+  border-radius: 6px;
+  background: #f2f4f7;
+}
+.button-action-picker button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 3px;
+  font-size: 13px;
+  border-radius: 4px;
+  color: #7a8190;
+}
+.button-action-picker button[aria-pressed="true"] {
+  background: #fff;
+  color: #252830;
+  box-shadow: 0 1px 3px #262b3610;
+}
+.button-url-field {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+}
+.button-url-field label {
+  font-size: 13px;
+  color: #616a79;
+}
+.button-url-field small {
+  color: #a35d6b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.button-transition-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 11px 0 1px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #798292;
+}
+.button-transition-hint svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.chat-buttons > a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px;
+  border-radius: 5px;
+  background: #fff;
+  color: #656779;
+  text-decoration: none;
+  font-size: 12px;
+}
+.chat-buttons > a:hover {
+  background: #f8f8fb;
+}
+
 .block-editor-scroll {
   padding: 12px;
   scrollbar-gutter: stable;

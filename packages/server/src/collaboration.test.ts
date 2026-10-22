@@ -418,6 +418,61 @@ describe("exclusive block leases and shared changes", () => {
   });
 });
 describe("personal persistent history", () => {
+  it("persists HTML mode and URL buttons, undoing the type change together with its arrow", async () => {
+    const { repo, first, second, project, doc, a } = await shared();
+    const lease = await repo.acquire(
+      first.user.id,
+      project.id,
+      doc,
+      "welcome",
+      a,
+    );
+    const before = (await repo.snapshot(first.user.id, project.id, doc)).flow;
+    const after = structuredClone(before);
+    const node = after.nodes.find((node) => node.id === "welcome")!;
+    node.textFormat = "html";
+    node.text = "<b>Привет, {first_name}!</b>";
+    node.buttons[0] = {
+      ...node.buttons[0],
+      action: "url",
+      url: "https://example.com",
+    };
+    after.edges = after.edges.filter(
+      (edge) =>
+        !(
+          edge.source === "welcome" && edge.sourceHandle === node.buttons[0].id
+        ),
+    );
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, diffFlows(before, after), { welcome: lease.token }),
+    );
+    expect((await repo.snapshot(second.user.id, project.id, doc)).flow).toEqual(
+      after,
+    );
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, { welcome: lease.token }, "undo"),
+    );
+    const restored = (await repo.snapshot(first.user.id, project.id, doc)).flow;
+    expect(restored.nodes).toEqual(before.nodes);
+    expect(
+      restored.edges.slice().sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual(before.edges.slice().sort((a, b) => a.id.localeCompare(b.id)));
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, { welcome: lease.token }, "redo"),
+    );
+    expect((await repo.snapshot(second.user.id, project.id, doc)).flow).toEqual(
+      after,
+    );
+  });
   it("replays compact journal entries across two connections and ignores rolled-back cached writes", async () => {
     const directory = mkdtempSync(
       path.join(os.tmpdir(), "flowbot-collab-test-"),

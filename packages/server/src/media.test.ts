@@ -195,6 +195,8 @@ it("uploads to Telegram with caption/keyboard once and reuses the bot-scoped fil
   const attachment = await save(store),
     flow = structuredClone(demoFlow);
   flow.nodes[1].attachment = attachment;
+  flow.nodes[1].textFormat = "html";
+  flow.nodes[1].text = "<b>Привет, {first_name}!</b>";
   await repo.saveBot(
     "42",
     "Test",
@@ -218,6 +220,7 @@ it("uploads to Telegram with caption/keyboard once and reuses the bot-scoped fil
         headers: { "Content-Type": type },
       }).formData();
       expect(form.get("caption")).toContain("Алексей");
+      expect(form.get("parse_mode")).toBe("HTML");
       expect(
         JSON.parse(String(form.get("reply_markup"))).inline_keyboard,
       ).toHaveLength(2);

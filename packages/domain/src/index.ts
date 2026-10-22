@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isTelegramUrl, parseTelegramText } from "./telegram-text";
 
 export const blockKindSchema = z.enum([
   "start",
@@ -58,16 +59,28 @@ export const blockSchema = z.object({
   accent: z.enum(["rose", "violet", "mint", "amber", "slate"]).optional(),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   title: z.string().max(100),
-  text: z.string().max(4096),
+  text: z.string().max(32768),
+  textFormat: z.enum(["plain", "html"]).optional(),
   attachment: attachmentSchema.nullable().optional(),
   buttons: z
-    .array(z.object({ id: z.string().min(1), label: z.string().max(64) }))
+    .array(
+      z.object({
+        id: z.string().min(1),
+        label: z.string().max(64),
+        action: z.enum(["transition", "url"]).optional(),
+        url: z.string().max(2048).optional(),
+      }),
+    )
     .max(8),
   delayMinutes: z.number().int().min(1).max(10080),
   delay: delaySchema.optional(),
   tag: z.string().max(80),
 });
 export type Block = z.infer<typeof blockSchema>;
+export type FlowButton = Block["buttons"][number];
+export function transitionButtons(block: Block): FlowButton[] {
+  return block.buttons.filter((button) => button.action !== "url");
+}
 export function getDelay(block: Block): Delay {
   // Older drafts and immutable publications store minutes only.
   return block.delay ?? { value: block.delayMinutes, unit: "minutes" };
@@ -269,8 +282,8 @@ export const demoFlow: Flow = {
 };
 
 export function outputHandles(block: Block): string[] {
-  if (block.kind === "message" && block.buttons.length)
-    return block.buttons.map((button) => button.id);
+  if (block.kind === "message" && transitionButtons(block).length)
+    return transitionButtons(block).map((button) => button.id);
   if (block.kind === "condition") return ["yes", "no"];
   return ["next"];
 }
@@ -304,6 +317,28 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     ids.add(node.id);
     if (!node.title.trim())
       issues.push({ nodeId: node.id, message: "Укажите название блока." });
+    const content = parseTelegramText(
+      node.text,
+      node.kind === "message" ? node.textFormat : "plain",
+    );
+    if (content.error)
+      issues.push({
+        nodeId: node.id,
+        message: `«${node.title}»: ${content.error}`,
+      });
+    if (node.kind === "message" && !content.error) {
+      const limit = node.attachment ? 1024 : 4096;
+      if (content.text.length > limit)
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: максимум ${limit} символов после форматирования${node.attachment ? " в подписи вложения" : " в сообщении"}.`,
+        });
+      if (!content.text.trim() && !node.attachment?.url)
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: добавьте текст сообщения.`,
+        });
+    }
     if (
       (node.kind === "start" ||
         (node.kind === "message" && !node.attachment?.url)) &&
@@ -315,11 +350,6 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
       });
     }
     if (node.attachment) {
-      if (node.text.length > 1024)
-        issues.push({
-          nodeId: node.id,
-          message: `«${node.title}»: подпись вложения должна быть не длиннее 1024 символов.`,
-        });
       try {
         if (node.attachment.mediaId) {
           if (node.attachment.url !== `/api/media/${node.attachment.mediaId}`)
@@ -352,6 +382,11 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
           message: "Повторяется идентификатор кнопки.",
         });
       buttonIds.add(button.id);
+      if (button.action === "url" && !isTelegramUrl(button.url?.trim() ?? ""))
+        issues.push({
+          nodeId: node.id,
+          message: `«${node.title}»: у кнопки «${button.label}» укажите ссылку http://, https:// или tg://.`,
+        });
       if (!button.label.trim())
         issues.push({
           nodeId: node.id,
@@ -391,7 +426,7 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     const required =
       node.kind === "start" ||
       node.kind === "condition" ||
-      (node.kind === "message" && node.buttons.length > 0);
+      (node.kind === "message" && transitionButtons(node).length > 0);
     if (required)
       for (const handle of outputHandles(node)) {
         if (!outputs.has(`${node.id}:${handle}`)) {

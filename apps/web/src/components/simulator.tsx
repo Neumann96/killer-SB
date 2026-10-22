@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Send,
   Tag,
+  Link,
 } from "lucide-react";
 import { type Flow } from "@killer-sb/domain";
 import {
@@ -16,6 +17,8 @@ import {
   startSimulation,
 } from "@killer-sb/domain/simulation";
 import { Dialog } from "./ui";
+import { TelegramText } from "./telegram-text";
+import { isTelegramUrl } from "@killer-sb/domain/telegram-text";
 
 export function Simulator({
   flow,
@@ -32,9 +35,6 @@ export function Simulator({
       behavior: "smooth",
     });
   }, [state]);
-  const waitingNode = flow.nodes.find(
-    (node) => node.id === state.waiting?.nodeId,
-  );
   return (
     <Dialog
       title="Тест сценария"
@@ -78,16 +78,41 @@ export function Simulator({
                           <ArrowRight size={13} />
                         </a>
                       )}
-                      {entry.text}
+                      <TelegramText
+                        text={entry.text}
+                        format={entry.textFormat}
+                        interactive
+                      />
                       <span className="chat-meta">
                         12:00 <CheckCheck size={13} />
                       </span>
                     </div>
-                    {entry.nodeId === state.waiting?.nodeId &&
-                      state.waiting?.kind === "buttons" && (
-                        <div className="chat-buttons">
-                          {waitingNode?.buttons.map((button) => (
+                    {Boolean(entry.buttons?.length) && (
+                      <div className="chat-buttons">
+                        {entry.buttons?.map((button) =>
+                          button.action === "url" ? (
+                            isTelegramUrl(button.url?.trim() ?? "") ? (
+                              <a
+                                key={button.id}
+                                href={button.url!.trim()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {button.label}
+                                <Link size={14} />
+                              </a>
+                            ) : (
+                              <button key={button.id} disabled>
+                                {button.label}
+                                <Link size={14} />
+                              </button>
+                            )
+                          ) : (
                             <button
+                              disabled={
+                                entry.nodeId !== state.waiting?.nodeId ||
+                                state.waiting?.kind !== "buttons"
+                              }
                               key={button.id}
                               onClick={() =>
                                 setState((current) =>
@@ -98,9 +123,10 @@ export function Simulator({
                               {button.label}
                               <ArrowRight size={14} />
                             </button>
-                          ))}
-                        </div>
-                      )}
+                          ),
+                        )}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <span>{entry.text}</span>

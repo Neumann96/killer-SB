@@ -1,5 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { delayDurationMs, nextBlock } from "@killer-sb/domain";
+import {
+  delayDurationMs,
+  nextBlock,
+  transitionButtons,
+} from "@killer-sb/domain";
+import {
+  parseTelegramText,
+  renderMessageText,
+} from "@killer-sb/domain/telegram-text";
 import { LocalRepository, type Job, type Session } from "./index";
 import {
   TelegramClient,
@@ -208,29 +216,35 @@ export class LocalEngine {
         const text =
           job.node_id === "__stop__"
             ? "Вы отписались от сообщений. Чтобы начать снова, отправьте /start."
-            : node!.text
-                .replaceAll("{first_name}", session.firstName)
-                .replaceAll("{username}", session.username);
-        if (text.length > (node?.attachment ? 1024 : 4096))
+            : renderMessageText(node!.text, node!.textFormat, {
+                first_name: session.firstName,
+                username: session.username,
+              });
+        const content = parseTelegramText(text, node?.textFormat);
+        if (content.error) throw new TelegramError(400, content.error);
+        if (content.text.length > (node?.attachment ? 1024 : 4096))
           throw new TelegramError(
             400,
             "Сообщение после подстановки переменных слишком длинное.",
           );
         const keyboard = await Promise.all(
           (node?.buttons ?? []).map(async (button) => [
-            {
-              text: button.label,
-              callback_data: await this.repo.ticket({
-                sessionId: job.session_id,
-                runId: session.runId,
-                nodeId: node!.id,
-                handle: button.id,
-              }),
-            },
+            button.action === "url"
+              ? { text: button.label, url: button.url!.trim() }
+              : {
+                  text: button.label,
+                  callback_data: await this.repo.ticket({
+                    sessionId: job.session_id,
+                    runId: session.runId,
+                    nodeId: node!.id,
+                    handle: button.id,
+                  }),
+                },
           ]),
         );
         const params: Record<string, unknown> = {
           chat_id: session.chatId,
+          ...(node?.textFormat === "html" ? { parse_mode: "HTML" } : {}),
           ...(keyboard?.length
             ? { reply_markup: { inline_keyboard: keyboard } }
             : {}),
@@ -279,7 +293,8 @@ export class LocalEngine {
         await this.repo.db
           .prepare("UPDATE jobs SET state='sending' WHERE id=?")
           .run(job.id);
-        if (node?.buttons.length) {
+        const waitsForButton = Boolean(node && transitionButtons(node).length);
+        if (waitsForButton) {
           session.waiting = true;
           await this.repo.putSession(job.session_id, job.bot_id, session);
         }
@@ -323,11 +338,11 @@ export class LocalEngine {
         await this.finish(
           job,
           session,
-          node && !node.buttons.length
+          node && !waitsForButton
             ? (nextBlock(flow!, node.id)?.id ?? null)
             : null,
           0,
-          Boolean(node?.buttons.length),
+          waitsForButton,
         );
       } else if (node!.kind === "action") {
         session.tags = [...new Set([...session.tags, node!.tag])];

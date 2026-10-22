@@ -56,6 +56,7 @@ export type GrantedLease = BlockLease & { token: string };
 export const contentFields = [
   "title",
   "text",
+  "textFormat",
   "buttons",
   "attachment",
   "delay",
