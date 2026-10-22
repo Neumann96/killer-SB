@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { delayDurationMs, nextBlock } from "@killer-sb/domain";
 import { LocalRepository, type Job, type Session } from "./index";
-import { TelegramClient, TelegramError, type TelegramUpdate } from "./telegram";
+import {
+  TelegramClient,
+  TelegramError,
+  type TelegramUpdate,
+  type TelegramUpload,
+} from "./telegram";
+import { MediaStore, MediaError, mediaMetadata } from "./media";
 export class LocalEngine {
   constructor(
     private repo: LocalRepository,
@@ -9,6 +15,7 @@ export class LocalEngine {
       id: string,
     ) => TelegramClient | Promise<TelegramClient> = async (id) =>
       new TelegramClient(await repo.token(id)),
+    private mediaStore?: MediaStore,
   ) {}
   async ingest(botId: string, update: TelegramUpdate) {
     const callback = update.callback_query;
@@ -229,6 +236,8 @@ export class LocalEngine {
             : {}),
         };
         let method = "sendMessage";
+        let upload: TelegramUpload | undefined,
+          uploadField = "";
         if (node?.attachment) {
           const media = {
             image: ["sendPhoto", "photo"],
@@ -238,6 +247,33 @@ export class LocalEngine {
           }[node.attachment.kind];
           method = media[0];
           params[media[1]] = node.attachment.url;
+          if (node.attachment.mediaId) {
+            const bot = await this.repo.bot(job.bot_id);
+            const stored = await mediaMetadata(
+              this.repo,
+              node.attachment.mediaId,
+              bot?.project_id ?? null,
+            );
+            if (stored.kind !== node.attachment.kind)
+              throw new MediaError(422, "Тип вложения не совпадает с файлом.");
+            const store = (this.mediaStore ??= new MediaStore(this.repo));
+            const cached = await store.telegramFile(
+              stored.id,
+              job.bot_id,
+              stored.kind,
+            );
+            if (cached) params[media[1]] = cached;
+            else {
+              uploadField = media[1];
+              upload = {
+                name: stored.name,
+                mimeType: stored.mimeType,
+                size: stored.size,
+                body: await store.open(stored),
+              };
+              delete params[media[1]];
+            }
+          }
           if (text) params.caption = text;
         } else params.text = text;
         await this.repo.db
@@ -247,7 +283,35 @@ export class LocalEngine {
           session.waiting = true;
           await this.repo.putSession(job.session_id, job.bot_id, session);
         }
-        await (await this.apiFor(job.bot_id)).call(method, params);
+        const api = await this.apiFor(job.bot_id);
+        const sent = upload
+          ? await api.upload<Record<string, any>>(
+              method,
+              params,
+              uploadField,
+              upload,
+            )
+          : await api.call<Record<string, any>>(method, params);
+        if (upload && node?.attachment?.mediaId) {
+          const value =
+            node.attachment.kind === "image"
+              ? sent?.photo?.at(-1)
+              : sent?.[uploadField];
+          if (typeof value?.file_id === "string") {
+            try {
+              await this.mediaStore!.rememberTelegramFile(
+                node.attachment.mediaId,
+                job.bot_id,
+                node.attachment.kind,
+                value.file_id,
+              );
+            } catch {
+              console.error(
+                "flowbot: could not cache Telegram media reference",
+              );
+            }
+          }
+        }
         // A new /start or /stop may arrive while Telegram is processing the request.
         const current = await this.repo.session(job.session_id);
         if (current?.runId !== session.runId || current?.step !== job.step) {
@@ -289,7 +353,12 @@ export class LocalEngine {
       const apiError =
         error instanceof TelegramError
           ? error
-          : new TelegramError(0, "Не удалось подтвердить результат отправки.");
+          : error instanceof MediaError
+            ? new TelegramError(400, error.message)
+            : new TelegramError(
+                0,
+                "Не удалось подтвердить результат отправки.",
+              );
       const retry = apiError.code === 429 && job.attempts < 10;
       if (retry) {
         const due = Date.now() + Math.max(1, apiError.retryAfter) * 1000;

@@ -1,3 +1,10 @@
+export const mediaSchema = `
+CREATE TABLE IF NOT EXISTS media_assets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,size INTEGER NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS media_assets_project ON media_assets(project_id,state);
+CREATE INDEX IF NOT EXISTS media_assets_pending ON media_assets(state,created_at);
+CREATE TABLE IF NOT EXISTS media_telegram_files(media_id TEXT NOT NULL,bot_id TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(media_id,bot_id,kind));
+`;
+
 export const sqliteSchema = `PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
       CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY,name TEXT NOT NULL,username TEXT NOT NULL,token TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,active_flow TEXT,offset INTEGER NOT NULL DEFAULT 0,cooldown INTEGER NOT NULL DEFAULT 0,activated_at INTEGER NOT NULL DEFAULT 0,last_error TEXT);
       CREATE TABLE IF NOT EXISTS flows(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);

@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./telegram": "./src/telegram.ts",
     "./engine": "./src/engine.ts",
-    "./collaboration": "./src/collaboration.ts"
+    "./collaboration": "./src/collaboration.ts",
+    "./media": "./src/media.ts"
   },
   "dependencies": {
     "@killer-sb/domain": "workspace:*",

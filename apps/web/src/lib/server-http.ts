@@ -1,4 +1,5 @@
 import { TelegramError } from "@killer-sb/server/telegram";
+import { MediaError } from "@killer-sb/server/media";
 import {
   CollaborationError,
   getCollaborationRepository,
@@ -59,7 +60,7 @@ export async function readBody(request: Request): Promise<unknown> {
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 export function apiFailure(error: unknown) {
-  if (error instanceof CollaborationError)
+  if (error instanceof CollaborationError || error instanceof MediaError)
     return Response.json(
       { error: error.message },
       { status: error.status, headers: { "Cache-Control": "no-store" } },

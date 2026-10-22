@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DatabaseSync } from "node:sqlite";
 import { Pool, types, type PoolClient } from "pg";
-import { sqliteSchema } from "./schema";
+import { sqliteSchema, mediaSchema } from "./schema";
 
 // Millisecond timestamps, revisions and counts remain exact JavaScript integers.
 types.setTypeParser(20, (value) => {
@@ -92,6 +92,13 @@ export class PostgresDatabase implements Database {
         await client.query(postgresSchema);
         await client.query("INSERT INTO schema_migrations(version) VALUES(1)");
       }
+      if (
+        !(await client.query("SELECT 1 FROM schema_migrations WHERE version=2"))
+          .rowCount
+      ) {
+        await client.query(mediaSchema.replace(/\bINTEGER\b/g, "BIGINT"));
+        await client.query("INSERT INTO schema_migrations(version) VALUES(2)");
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -165,7 +172,7 @@ export class SqliteDatabase implements Database {
   private context = new AsyncLocalStorage<number>();
   constructor(filename: string) {
     this.native = new DatabaseSync(filename);
-    this.native.exec(sqliteSchema);
+    this.native.exec(sqliteSchema + mediaSchema);
     if (
       !this.native
         .prepare("PRAGMA table_info(bots)")

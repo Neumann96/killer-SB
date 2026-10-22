@@ -1,3 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
+
+export type TelegramUpload = {
+  name: string;
+  mimeType: string;
+  size: number;
+  body: AsyncIterable<Uint8Array>;
+};
 export class TelegramError extends Error {
   constructor(
     public code: number,
@@ -39,16 +48,60 @@ export class TelegramClient {
     params: Record<string, unknown> = {},
     timeout = 12000,
   ): Promise<T> {
+    return this.request<T>(method, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+      signal: AbortSignal.timeout(timeout),
+    });
+  }
+  async upload<T>(
+    method: string,
+    params: Record<string, unknown>,
+    field: string,
+    file: TelegramUpload,
+  ): Promise<T> {
+    const boundary = `flowbot-${randomUUID()}`;
+    if (!/^[a-z_]+$/.test(field)) throw new Error("Invalid upload field");
+    const filename = file.name.replace(/["\\\r\n]/g, "_");
+    let fields = "";
+    for (const [name, value] of Object.entries(params)) {
+      if (value === undefined || name === field) continue;
+      if (!/^[a-z_]+$/.test(name)) throw new Error("Invalid Telegram field");
+      fields += `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${typeof value === "object" ? JSON.stringify(value) : String(value)}\r\n`;
+    }
+    const head = Buffer.from(
+      `${fields}--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\nContent-Type: ${file.mimeType}\r\n\r\n`,
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    async function* body() {
+      yield head;
+      yield* file.body;
+      yield tail;
+    }
+    const stream = Readable.from(body());
+    const init: RequestInit & { duplex: "half" } = {
+      method: "POST",
+      duplex: "half",
+      headers: {
+        "Content-Type": `multipart/form-data; boundary=${boundary}`,
+        "Content-Length": String(head.length + file.size + tail.length),
+      },
+      body: stream as unknown as BodyInit,
+      signal: AbortSignal.timeout(90000),
+    };
+    try {
+      return await this.request<T>(method, init);
+    } finally {
+      stream.destroy();
+    }
+  }
+  private async request<T>(method: string, init: RequestInit): Promise<T> {
     let response: Response;
     try {
       response = await this.transport(
         `https://api.telegram.org/bot${this.token}/${method}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params),
-          signal: AbortSignal.timeout(timeout),
-        },
+        init,
       );
     } catch {
       throw new TelegramError(

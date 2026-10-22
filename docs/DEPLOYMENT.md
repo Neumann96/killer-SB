@@ -51,3 +51,8 @@ pgAdmin 9.18 + Gunicorn 26.2.0 установлен в отдельный Python
 Логин администратора/случайный пароль сохранены в root-only /etc/flowbot/pgadmin-access.json и отдельном закрытом локальном файле вне Git. Соединение Flowbot PostgreSQL уже добавлено: 127.0.0.1:5433 / flowbot / flowbot, PassFile в домашнем каталоге pgAdmin (0600). Порт БД не открыт наружу. Не публиковать .pgpass или файл доступа. Внутренняя SQLite pgAdmin хранит только настройки самой панели; данные Flowbot в PostgreSQL.
 
 Для тестов: `pnpm test` использует SQLite; `node --env-file=.env.local node_modules/vitest/vitest.mjs run` переводит серверные тесты в отдельные временные схемы тестовой PostgreSQL. Файловые проверки legacy SQLite остаются отдельными. Не указывать рабочую БД в `FLOWBOT_TEST_DATABASE_URL`.
+
+
+## Медиа
+
+Приватные объекты находятся в /var/lib/flowbot/data/media/objects, вне релизов; staging отдельно. PostgreSQL migration v2 выполняется при запуске адаптера под прежним advisory lock. Nginx и backup.sh обновлены для stream upload и snapshot media-objects, подробности — [MEDIA_UPLOADS.md](MEDIA_UPLOADS.md). Восстановить дамп + объекты + соответствующий ключ. При административном полном удалении личного проекта учитывать его media_assets/cache и зашифрованные файлы, сохраняя другие проекты.

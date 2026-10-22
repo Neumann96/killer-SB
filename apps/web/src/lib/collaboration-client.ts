@@ -116,6 +116,24 @@ export class CollaborationClient {
   private path(suffix: string) {
     return `projects/${this.project.id}/documents/${this.documentId}/${suffix}`;
   }
+  mediaUploadContext(blockId: string) {
+    const lease = this.leases.get(blockId),
+      state = useEditor.getState();
+    if (
+      this.stopped ||
+      !lease ||
+      state.remote?.leaseState !== "owned" ||
+      state.remote.editingId !== blockId
+    )
+      throw new Error("Откройте блок для редактирования перед загрузкой.");
+    return {
+      projectId: this.project.id,
+      documentId: this.documentId,
+      editorId: this.editorId,
+      token: lease.token,
+      blockId,
+    };
+  }
   private key() {
     return `${this.user.id}:${this.project.id}:${this.documentId}:${this.editorId}`;
   }
@@ -347,12 +365,10 @@ export class CollaborationClient {
             token: lease.token,
           });
       } catch (error) {
-        if (
-          !(
-            error instanceof RequestError &&
-            [403, 404, 423].includes(error.status)
-          )
-        )
+        if (!(
+          error instanceof RequestError &&
+          [403, 404, 423].includes(error.status)
+        ))
           throw error;
       }
     }

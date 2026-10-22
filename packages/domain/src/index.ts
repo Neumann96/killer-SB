@@ -35,6 +35,23 @@ export const delaySchema = z
     message: "Максимальная задержка — 7 дней.",
   });
 export type Delay = z.infer<typeof delaySchema>;
+export const mediaKinds = ["image", "video", "audio", "file"] as const;
+export type MediaKind = (typeof mediaKinds)[number];
+export const mediaMaxBytes: Record<MediaKind, number> = {
+  image: 10 * 1024 * 1024,
+  video: 50 * 1024 * 1024,
+  audio: 50 * 1024 * 1024,
+  file: 50 * 1024 * 1024,
+};
+export const attachmentSchema = z.object({
+  kind: z.enum(mediaKinds),
+  url: z.string().max(2048),
+  mediaId: z.string().uuid().optional(),
+  name: z.string().max(180).optional(),
+  size: z.number().int().positive().optional(),
+  mimeType: z.string().max(100).optional(),
+});
+export type Attachment = z.infer<typeof attachmentSchema>;
 export const blockSchema = z.object({
   id: z.string().min(1),
   kind: blockKindSchema,
@@ -42,13 +59,7 @@ export const blockSchema = z.object({
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   title: z.string().max(100),
   text: z.string().max(4096),
-  attachment: z
-    .object({
-      kind: z.enum(["image", "video", "audio", "file"]),
-      url: z.string().max(2048),
-    })
-    .nullable()
-    .optional(),
+  attachment: attachmentSchema.nullable().optional(),
   buttons: z
     .array(z.object({ id: z.string().min(1), label: z.string().max(64) }))
     .max(8),
@@ -310,12 +321,17 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
           message: `«${node.title}»: подпись вложения должна быть не длиннее 1024 символов.`,
         });
       try {
-        const url = new URL(node.attachment.url);
-        if (url.protocol !== "https:") throw new Error();
+        if (node.attachment.mediaId) {
+          if (node.attachment.url !== `/api/media/${node.attachment.mediaId}`)
+            throw new Error();
+        } else {
+          const url = new URL(node.attachment.url);
+          if (url.protocol !== "https:") throw new Error();
+        }
       } catch {
         issues.push({
           nodeId: node.id,
-          message: `«${node.title}»: укажите HTTPS-ссылку на вложение.`,
+          message: `«${node.title}»: загрузите вложение или укажите HTTPS-ссылку.`,
         });
       }
     }

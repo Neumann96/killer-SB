@@ -17,6 +17,7 @@ import { openDatabase, type Database } from "./database";
 import path from "node:path";
 import os from "node:os";
 import { publishFlow, type Flow, type Publication } from "@killer-sb/domain";
+import { validateMediaReferences } from "./media";
 export type ConnectedBot = {
   id: string;
   name: string;
@@ -174,6 +175,7 @@ export class LocalRepository {
   async activate(id: string, flow: Flow): Promise<Publication> {
     const bot = await this.bot(id);
     if (!bot) throw new Error("Бот не найден");
+    await validateMediaReferences(this, flow, bot.project_id);
     const publication = publishFlow(
       flow,
       bot.active_flow ? await this.publication(bot.active_flow) : null,

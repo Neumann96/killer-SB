@@ -5,16 +5,12 @@ import {
   ArrowRight,
   ChevronDown,
   Copy,
-  File,
-  Image,
   MessageSquare,
-  Music2,
   Paperclip,
   Plus,
   Rows3,
   Trash2,
   Type,
-  Video,
   Workflow,
   X,
 } from "lucide-react";
@@ -31,6 +27,7 @@ import {
 import { useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 import { kindIcons } from "./flow-canvas";
+import { AttachmentEditor } from "./attachment-editor";
 
 function Section({
   title,
@@ -158,6 +155,7 @@ function Transition({ block, handle }: { block: Block; handle: string }) {
 
 export function BlockEditor() {
   const remote = useEditor((s) => s.remote);
+  const sheetId = useEditor((s) => s.activeSheetId);
   const storageMessage = useEditor((s) => s.storageMessage);
   const block = useEditor((s) =>
     s.flow.nodes.find((n) => n.id === s.selectedId),
@@ -231,12 +229,6 @@ export function BlockEditor() {
       },
     });
   }
-  const media = [
-    { kind: "image", label: "Фото", icon: Image },
-    { kind: "video", label: "Видео", icon: Video },
-    { kind: "audio", label: "Аудио", icon: Music2 },
-    { kind: "file", label: "Файл", icon: File },
-  ] as const;
   const editable =
     !remote ||
     (!storageMessage &&
@@ -382,65 +374,11 @@ export function BlockEditor() {
                 icon={<Paperclip size={17} />}
                 open={Boolean(block.attachment)}
               >
-                <div className="attachment-types">
-                  {media.map((item) => (
-                    <button
-                      key={item.kind}
-                      className={
-                        block.attachment?.kind === item.kind ? "active" : ""
-                      }
-                      aria-pressed={block.attachment?.kind === item.kind}
-                      onClick={() =>
-                        update(block.id, {
-                          attachment: {
-                            kind: item.kind,
-                            url: block.attachment?.url ?? "",
-                          },
-                        })
-                      }
-                    >
-                      <item.icon size={18} />
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-                {block.attachment && (
-                  <div className="attachment-input">
-                    <label className="editor-label" htmlFor="attachment-url">
-                      Ссылка на{" "}
-                      {
-                        {
-                          image: "изображение",
-                          video: "видео",
-                          audio: "аудио",
-                          file: "файл",
-                        }[block.attachment.kind]
-                      }
-                    </label>
-                    <input
-                      id="attachment-url"
-                      type="url"
-                      value={block.attachment.url}
-                      placeholder="https://…"
-                      maxLength={2048}
-                      onChange={(e) =>
-                        update(block.id, {
-                          attachment: {
-                            ...block.attachment!,
-                            url: e.target.value,
-                          },
-                        })
-                      }
-                    />
-                    <button
-                      className="text-button"
-                      onClick={() => update(block.id, { attachment: null })}
-                    >
-                      <Trash2 size={13} />
-                      Убрать вложение
-                    </button>
-                  </div>
-                )}
+                <AttachmentEditor
+                  key={`${remote?.project.id}:${sheetId}:${block.id}`}
+                  block={block}
+                  editable={editable}
+                />
               </Section>
               <Section
                 title="Кнопки"

@@ -32,6 +32,7 @@ import {
   type Project,
 } from "@killer-sb/domain/collaboration";
 import { getRepository, LocalRepository } from "./index";
+import { validateMediaReferences } from "./media";
 export class CollaborationError extends Error {
   constructor(
     public status: number,
@@ -461,6 +462,13 @@ export class CollaborationRepository {
     publication: Publication | null = null,
   ) {
     assertStructure(flow);
+    await validateMediaReferences(this.repository, flow, projectId);
+    if (publication)
+      await validateMediaReferences(
+        this.repository,
+        publication.flow,
+        projectId,
+      );
     await this.db
       .prepare(
         "INSERT INTO editor_documents(project_id,id,title,payload,revision,checkpoint_revision) VALUES(?,?,?,?,0,0)",
@@ -942,6 +950,20 @@ export class CollaborationRepository {
           "Изменение конфликтует с текущей схемой. Обновите данные; ваши правки сохранены локально.",
         );
       }
+      await validateMediaReferences(
+        this.repository,
+        {
+          nodes: flow.nodes.filter((node) =>
+            delta.some(
+              (change) =>
+                change.id === node.id &&
+                (change.entity === "node" ||
+                  (change.entity === "field" && change.field === "attachment")),
+            ),
+          ),
+        },
+        projectId,
+      );
       const nextRevision = row.revision + 1;
       if (nextRevision % 25 === 0)
         await this.db
