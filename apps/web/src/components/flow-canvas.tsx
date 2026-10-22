@@ -298,7 +298,12 @@ function buttonConnection(
   )?.style;
   return style ? buttonConnections[style] : neutralConnection;
 }
-const edgeDefaults = { type: ConnectionLineType.Bezier, ...neutralConnection };
+const edgeDefaults = {
+  type: ConnectionLineType.Bezier,
+  // Inset button handles need connections above nodes, including selected ones.
+  zIndex: 1001,
+  ...neutralConnection,
+};
 
 function ButtonConnectionLine({
   fromNode,
