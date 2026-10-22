@@ -36,7 +36,7 @@ shape = (f'<path fill="#222228" d="{pen.getCommands()}"/>'
 out = root / "apps/web/public/brand"
 out.mkdir(parents=True, exist_ok=True)
 for variant in ("transparent", "white"):
-    background = '<path fill="#fff" d="M0 0h128v128H0z"/>' if variant == "white" else ""
+    background = '<rect width="128" height="128" rx="24" fill="#fff"/>' if variant == "white" else ""
     (out / f"flowbot-mark-{variant}.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">'
         '<title>flowbot</title>' + background + shape + '</svg>\n', encoding="utf-8")
