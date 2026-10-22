@@ -19,23 +19,31 @@ import {
   parseTelegramText,
 } from "@killer-sb/domain/telegram-text";
 import { useEditor } from "@/lib/editor-store";
+import {
+  messageFormats,
+  messageFormatShortcut,
+  wrapMessageSelection,
+  type MessageFormat,
+  type TextSelection,
+} from "@/lib/message-formatting";
 import { TelegramText } from "./telegram-text";
 
 const formats = [
-  { label: "Жирный", icon: Bold, tag: "b" },
-  { label: "Курсив", icon: Italic, tag: "i" },
-  { label: "Подчёркнутый", icon: Underline, tag: "u" },
-  { label: "Зачёркнутый", icon: Strikethrough, tag: "s" },
-  { label: "Спойлер", icon: EyeOff, tag: "tg-spoiler" },
-  { label: "Код", icon: Code2, tag: "code" },
-  { label: "Цитата", icon: Quote, tag: "blockquote" },
-];
+  { action: "bold", icon: Bold },
+  { action: "italic", icon: Italic },
+  { action: "underline", icon: Underline },
+  { action: "strike", icon: Strikethrough },
+  { action: "spoiler", icon: EyeOff },
+  { action: "code", icon: Code2 },
+  { action: "quote", icon: Quote },
+] satisfies { action: MessageFormat; icon: typeof Bold }[];
 export function MessageEditor({ block }: { block: Block }) {
   const update = useEditor((state) => state.updateBlock);
   const input = useRef<HTMLTextAreaElement>(null);
   const selection = useRef({ start: 0, end: 0 });
   const [linkOpen, setLinkOpen] = useState(false);
   const [url, setUrl] = useState("");
+  const linkInput = useRef<HTMLInputElement>(null);
   const html = block.textFormat === "html";
   const content = parseTelegramText(block.text, block.textFormat);
   const limit = block.attachment ? 1024 : 4096;
@@ -63,17 +71,52 @@ export function MessageEditor({ block }: { block: Block }) {
       block.text.slice(end);
     if (text.length > rawLimit) return;
     update(block.id, { text });
+    restoreSelection({
+      start: start + before.length,
+      end: start + before.length + selected.length,
+    });
+  }
+  function restoreSelection(next: TextSelection) {
+    selection.current = next;
     requestAnimationFrame(() => {
       input.current?.focus();
-      input.current?.setSelectionRange(
-        start + before.length,
-        start + before.length + selected.length,
-      );
-      selection.current = {
-        start: start + before.length,
-        end: start + before.length + selected.length,
-      };
+      input.current?.setSelectionRange(next.start, next.end);
     });
+  }
+  function applyFormat(action: MessageFormat) {
+    const { tag } = messageFormats[action];
+    const result = wrapMessageSelection(
+      block.text,
+      block.textFormat,
+      selection.current,
+      `<${tag}>`,
+      `</${tag}>`,
+    );
+    if (!result) return;
+    update(block.id, { text: result.text, textFormat: result.textFormat });
+    restoreSelection(result.selection);
+  }
+  function openLink() {
+    rememberSelection();
+    setLinkOpen(true);
+    requestAnimationFrame(() => linkInput.current?.focus());
+  }
+  function insertLink() {
+    if (!isTelegramUrl(url.trim())) return;
+    const result = wrapMessageSelection(
+      block.text,
+      block.textFormat,
+      selection.current,
+      `<a href="${escapeTelegramHtml(url.trim())}">`,
+      "</a>",
+      "Ссылка",
+      false,
+    );
+    if (!result) return;
+    update(block.id, { text: result.text, textFormat: result.textFormat });
+    setLinkOpen(false);
+    setUrl("");
+    restoreSelection(result.selection);
   }
   return (
     <>
@@ -86,6 +129,31 @@ export function MessageEditor({ block }: { block: Block }) {
           value={block.text}
           placeholder="Введите текст сообщения"
           onSelect={rememberSelection}
+          onKeyDown={(event) => {
+            const action = messageFormatShortcut({
+              key: event.key,
+              code: event.code,
+              ctrlKey: event.ctrlKey,
+              metaKey: event.metaKey,
+              altKey: event.altKey,
+              shiftKey: event.shiftKey,
+              isComposing: event.nativeEvent.isComposing,
+              defaultPrevented: event.defaultPrevented,
+            });
+            if (
+              !action ||
+              event.currentTarget.readOnly ||
+              event.currentTarget.matches(":disabled")
+            )
+              return;
+            event.preventDefault();
+            if (event.repeat) return;
+            if (action === "link") openLink();
+            else {
+              rememberSelection();
+              applyFormat(action);
+            }
+          }}
           onChange={(event) => {
             update(block.id, { text: event.target.value });
             rememberSelection();
@@ -126,59 +194,71 @@ export function MessageEditor({ block }: { block: Block }) {
             role="toolbar"
             aria-label="Форматирование текста"
           >
-            {formats.map(({ label, icon: Icon, tag }) => (
+            {formats.map(({ action, icon: Icon }) => (
               <button
-                key={tag}
+                key={action}
                 type="button"
-                title={label}
-                aria-label={label}
+                title={`${messageFormats[action].label} (Ctrl+${messageFormats[action].shortcut} / ⌘+${messageFormats[action].shortcut})`}
+                aria-label={messageFormats[action].label}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => insert(`<${tag}>`, `</${tag}>`, "текст")}
+                onClick={() => applyFormat(action)}
               >
                 <Icon size={16} />
               </button>
             ))}
             <button
               type="button"
-              title="Вставить ссылку в текст"
+              title="Вставить ссылку в текст (Ctrl+K / ⌘+K)"
               aria-label="Вставить ссылку в текст"
               aria-expanded={linkOpen}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                rememberSelection();
-                setLinkOpen(!linkOpen);
+                if (linkOpen) setLinkOpen(false);
+                else openLink();
               }}
             >
               <Link size={16} />
             </button>
           </div>
-          {linkOpen && (
-            <div className="message-link-editor">
-              <label htmlFor="message-inline-url">Адрес ссылки</label>
-              <input
-                id="message-inline-url"
-                value={url}
-                placeholder="https://example.com"
-                onChange={(event) => setUrl(event.target.value)}
-              />
-              <button
-                type="button"
-                className="button"
-                disabled={!isTelegramUrl(url.trim())}
-                onClick={() => {
-                  insert(
-                    `<a href="${escapeTelegramHtml(url.trim())}">`,
-                    "</a>",
-                    "Ссылка",
-                  );
-                  setLinkOpen(false);
-                  setUrl("");
-                }}
-              >
-                Вставить
-              </button>
-            </div>
-          )}
+        </>
+      )}
+      {linkOpen && (
+        <div
+          className="message-link-editor"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setLinkOpen(false);
+              restoreSelection(selection.current);
+            } else if (
+              event.key === "Enter" &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              insertLink();
+            }
+          }}
+        >
+          <label htmlFor="message-inline-url">Адрес ссылки</label>
+          <input
+            ref={linkInput}
+            id="message-inline-url"
+            value={url}
+            placeholder="https://example.com"
+            onChange={(event) => setUrl(event.target.value)}
+          />
+          <button
+            type="button"
+            className="button"
+            disabled={!isTelegramUrl(url.trim())}
+            onClick={insertLink}
+          >
+            Вставить
+          </button>
+        </div>
+      )}
+      {html && (
+        <>
           {error ? (
             <p className="message-format-error" role="alert">
               {error}
