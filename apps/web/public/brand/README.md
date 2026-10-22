@@ -7,7 +7,7 @@ Two requested PNG exports, both 1024×1024:
 
 The outlined SVG files are the matching sources. The mark uses the existing UI's Manrope f (installed @fontsource-variable/manrope 5.3.0, maximum weight 800, synthetic 14° italic), graphite #222228 and rose #df4081. The animated sidebar is unchanged.
 
-For the first tab-icon trial, the agent selected the white variant so the dark f is visible on dark browser tabs. This background choice is provisional. `src/app/favicon.ico` contains 16/32/48/64px frames, `icon.png` is 64px and `apple-icon.png` is 180px. Next.js adds the metadata links using its file conventions; the release script already copies public assets.
+The current tab-icon trial uses the transparent variant at the founder's request, following the rounded white trial. This is a comparison, not a final background choice. `src/app/favicon.ico` contains transparent 16/32/48/64px frames and `icon.png` is transparent 64px. `apple-icon.png` remains the white 180px variant. Next.js adds the metadata links using its file conventions; the release script already copies public assets.
 
 Regenerate PNGs and icons from committed SVG sources:
 

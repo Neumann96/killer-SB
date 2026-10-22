@@ -14,11 +14,14 @@ for (const variant of ["transparent", "white"]) {
     .toFile(fileURLToPath(new URL(`flowbot-mark-${variant}.png`, brand)));
 }
 const white = await readFile(new URL("flowbot-mark-white.svg", brand));
+const transparent = await readFile(
+  new URL("flowbot-mark-transparent.svg", brand),
+);
 const icons = [];
 for (const size of [16, 32, 48, 64]) {
   icons.push({
     size,
-    bytes: await sharp(white).resize(size, size).png().toBuffer(),
+    bytes: await sharp(transparent).resize(size, size).png().toBuffer(),
   });
 }
 // ICO directory with PNG frames, supported by current browsers.
@@ -40,7 +43,7 @@ await writeFile(
   new URL("apps/web/src/app/favicon.ico", root),
   Buffer.concat([directory, ...icons.map((icon) => icon.bytes)]),
 );
-await sharp(white)
+await sharp(transparent)
   .resize(64, 64)
   .png()
   .toFile(fileURLToPath(new URL("apps/web/src/app/icon.png", root)));
@@ -48,4 +51,6 @@ await sharp(white)
   .resize(180, 180)
   .png()
   .toFile(fileURLToPath(new URL("apps/web/src/app/apple-icon.png", root)));
-console.log("Exported 1024px PNG variants and white favicon/Apple icons.");
+console.log(
+  "Exported 1024px PNG variants, transparent tab icons and white Apple icon.",
+);
