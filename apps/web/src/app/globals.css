@@ -793,6 +793,11 @@ textarea {
   transform: translateY(0) scale(1);
   transition-delay: 0s;
 }
+.block-hover-actions-end {
+  left: auto;
+  right: 12px;
+  transform-origin: bottom right;
+}
 .block-hover-actions button {
   display: grid;
   place-items: center;
@@ -806,8 +811,12 @@ textarea {
   box-shadow: 0 4px 12px #20202416;
   cursor: pointer;
 }
-.block-hover-actions button:hover {
+.block-hover-actions button:hover:not(:disabled) {
   background: #414147;
+}
+.block-hover-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 .block-hover-actions button:focus-visible {
   outline: 2px solid var(--accent);

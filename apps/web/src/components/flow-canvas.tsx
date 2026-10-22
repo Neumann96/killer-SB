@@ -41,6 +41,7 @@ import {
   Minus,
   Plus,
   Tag,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -67,6 +68,7 @@ type CanvasNode = Node<{ block: Block }, "block">;
 const FlowCard = memo(function FlowCard({
   data,
   selected,
+  deletable,
 }: NodeProps<CanvasNode>) {
   const { block } = data;
   const updateInternals = useUpdateNodeInternals();
@@ -93,25 +95,43 @@ const FlowCard = memo(function FlowCard({
   const Icon = kindIcons[block.kind];
   const addBlock = useEditor((state) => state.addBlock);
   const duplicate = useEditor((state) => state.duplicate);
+  const remove = useEditor((state) => state.remove);
   return (
     <article
       className={`flow-card accent-${defaultAccents[block.kind]} ${selected ? "is-selected" : ""} ${busyName ? "is-locked" : ""} kind-${block.kind}`}
     >
       {canEdit && (
-        <div className="block-hover-actions nodrag nopan">
-          <button
-            type="button"
-            aria-label={`Копировать блок «${block.title}»`}
-            title="Копировать блок"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              duplicate(block.id, { select: false });
-            }}
-          >
-            <Copy size={16} />
-          </button>
-        </div>
+        <>
+          <div className="block-hover-actions nodrag nopan">
+            <button
+              type="button"
+              aria-label={`Копировать блок «${block.title}»`}
+              title="Копировать блок"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                duplicate(block.id, { select: false });
+              }}
+            >
+              <Copy size={16} />
+            </button>
+          </div>
+          <div className="block-hover-actions block-hover-actions-end nodrag nopan">
+            <button
+              type="button"
+              aria-label={`Удалить блок «${block.title}»`}
+              title={deletable ? "Удалить блок" : "Удаление недоступно"}
+              disabled={!deletable}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                remove(block.id);
+              }}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        </>
       )}
       {busyName && (
         <span className="block-lock-badge">Редактирует {busyName}</span>
@@ -365,6 +385,15 @@ function CanvasInner() {
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, setCenter } = useReactFlow();
+  const incomingSources = useMemo(() => {
+    const incoming = new Map<string, string[]>();
+    for (const edge of flow.edges) {
+      const sources = incoming.get(edge.target);
+      if (sources) sources.push(edge.source);
+      else incoming.set(edge.target, [edge.source]);
+    }
+    return incoming;
+  }, [flow.edges]);
   const nodes = useMemo(() => {
     const multipleStarts =
       flow.nodes.filter((node) => node.kind === "start").length > 1;
@@ -375,11 +404,12 @@ function CanvasInner() {
       data: getNodeData(block),
       selected: block.id === selectedId,
       deletable:
-        canChange([block.id]) && (block.kind !== "start" || multipleStarts),
+        canChange([block.id, ...(incomingSources.get(block.id) ?? [])]) &&
+        (block.kind !== "start" || multipleStarts),
       draggable: canChange([block.id]),
       connectable: editable && canChange([block.id]),
     }));
-  }, [flow.nodes, selectedId, remote, editable]);
+  }, [flow.nodes, incomingSources, selectedId, remote, editable]);
   const edges = useMemo(
     () =>
       flow.edges.map((edge) => ({
