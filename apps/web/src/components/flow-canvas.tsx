@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Background,
   BackgroundVariant,
+  ConnectionLineType,
   Handle,
   MarkerType,
   MiniMap,
@@ -220,7 +221,7 @@ function getNodeData(block: Block): CanvasNode["data"] {
   return data;
 }
 const edgeDefaults = {
-  type: "smoothstep",
+  type: ConnectionLineType.Bezier,
   style: { stroke: "#bfc1c8", strokeWidth: 1.5 },
   markerEnd: {
     type: MarkerType.ArrowClosed,
@@ -337,6 +338,8 @@ function CanvasInner() {
         edges={edges}
         nodeTypes={nodeTypes}
         defaultEdgeOptions={edgeDefaults}
+        connectionLineType={ConnectionLineType.Bezier}
+        connectionLineStyle={edgeDefaults.style}
         proOptions={proOptions}
         onInit={(instance) => {
           if ((ref.current?.clientWidth ?? 900) < 650)
