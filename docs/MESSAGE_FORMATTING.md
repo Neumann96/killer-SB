@@ -41,3 +41,5 @@ HTML передаётся Telegram как `parse_mode: "HTML"` для текст
 - [Salebot: форматирование Telegram](https://salebot.pro/docs/chatbots-channels-telegram-markdown)
 
 Документация проверена 2026-10-22; точное копирование интерфейса Salebot не заявляется.
+
+Размещено: релиз `0591a48`, GitHub Actions `39822684936` завершился успешно; публичный health подтвердил SHA, PostgreSQL и worker.
