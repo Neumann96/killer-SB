@@ -16,3 +16,7 @@ After a meaningful product decision, implementation milestone, test result, or b
 The user explicitly chose an independent solo product. Do not revert to a partnership with the Strevo developer or treat Strevo code as this product's codebase.
 
 If the context moves, move it as one canonical document and update this pointer. Do not maintain divergent copies.
+
+## Product graphics
+
+Keep all product graphic sources, export variants, and generation scripts committed to Git. Preserve both transparent and white brand assets, including inactive favicon/PNG variants, in `apps/web/public/brand/`. Switching the active icon must not delete alternatives. Record the active choice in `PROJECT_CONTEXT.md` and the brand README. Customer uploads remain private application data and must not be committed.
