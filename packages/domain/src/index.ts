@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { isTelegramUrl, parseTelegramText } from "./telegram-text";
-import { normalizeStartInput, parseStartTriggers } from "./start-triggers";
+import {
+  normalizeStartInput,
+  parseStartTriggers,
+  startTriggerInputs,
+} from "./start-triggers";
 export {
+  findStartBlock,
   matchesStartTrigger,
   normalizeStartInput,
   parseStartTriggers,
@@ -315,10 +320,22 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
       },
     ];
   const starts = flow.nodes.filter((node) => node.kind === "start");
-  if (starts.length !== 1)
+  if (!starts.length)
     issues.push({
-      message: "В сценарии должен быть ровно один стартовый блок.",
+      message: "Добавьте хотя бы один стартовый блок.",
     });
+  const startInputs = new Map<string, Block>();
+  for (const start of starts) {
+    for (const input of startTriggerInputs(start.text)) {
+      const previous = startInputs.get(input);
+      if (previous && previous.id !== start.id)
+        issues.push({
+          nodeId: start.id,
+          message: `«${start.title}»: условие «${input}» уже задано в старте «${previous.title}».`,
+        });
+      else startInputs.set(input, start);
+    }
+  }
   const ids = new Set<string>();
   const edgeIds = new Set<string>();
   const outputs = new Set<string>();
@@ -471,9 +488,9 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
         }
       }
   }
-  if (starts.length === 1) {
+  if (starts.length) {
     const reachable = new Set<string>();
-    const pending = [starts[0].id];
+    const pending = starts.map((start) => start.id);
     while (pending.length) {
       const id = pending.pop()!;
       if (reachable.has(id)) continue;

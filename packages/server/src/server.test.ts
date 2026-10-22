@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { demoFlow, type DelayUnit } from "@killer-sb/domain";
+import { createBlock, demoFlow, type DelayUnit } from "@killer-sb/domain";
 import { LocalRepository, seal, unseal } from "./index";
 import { LocalEngine } from "./engine";
 import { inspectToken, TelegramClient, TelegramError } from "./telegram";
@@ -98,6 +98,52 @@ describe("token protection", () => {
   });
 });
 describe("durable Telegram path", () => {
+  it("dispatches multiple starts to their own branches and keeps generic /start as fallback", async () => {
+    const { repo, engine, sent, key, clock } = await setup();
+    const flow = structuredClone(demoFlow);
+    flow.nodes.push(
+      {
+        ...createBlock("start", "promo-start", { x: 0, y: 600 }),
+        text: "/lesson; promo",
+      },
+      {
+        ...createBlock("message", "promo-message", { x: 400, y: 600 }),
+        text: "Промо-ветка",
+      },
+    );
+    flow.edges.push({
+      id: "promo-edge",
+      source: "promo-start",
+      target: "promo-message",
+      sourceHandle: "next",
+    });
+    await repo.activate("42", flow);
+    const inputs = [
+      "/start",
+      "/lesson",
+      "/start promo",
+      "promo",
+      "/start another",
+    ];
+    for (const [index, input] of inputs.entries()) {
+      await engine.ingest("42", {
+        ...start(index + 1),
+        message: { ...start().message, text: input },
+      });
+      expect((await repo.session(key))?.nodeId).toBe(
+        index === 0 || index === 4 ? "start" : "promo-start",
+      );
+      await engine.drainOne(clock + index * 4000);
+      await engine.drainOne(clock + index * 4000 + 2000);
+      const messages = sent.filter((call) => call.method === "sendMessage");
+      expect(messages).toHaveLength(index + 1);
+      expect(messages.at(-1)?.body.text).toBe(
+        index === 0 || index === 4
+          ? flow.nodes[1].text.replaceAll("{first_name}", "Алексей")
+          : "Промо-ветка",
+      );
+    }
+  });
   it.each([
     "/lesson@flowbot_test",
     "/help",

@@ -271,7 +271,7 @@ export function assertStructure(flow: Flow): void {
   const nodes = new Map(flow.nodes.map((n) => [n.id, n]));
   if (
     nodes.size !== flow.nodes.length ||
-    flow.nodes.filter((n) => n.kind === "start").length !== 1
+    !flow.nodes.some((n) => n.kind === "start")
   )
     throw new Error("STRUCTURE");
   const outlets = new Set<string>(),

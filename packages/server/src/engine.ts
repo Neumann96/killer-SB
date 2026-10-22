@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   delayDurationMs,
-  matchesStartTrigger,
+  findStartBlock,
   normalizeStartInput,
   nextBlock,
   transitionButtons,
@@ -51,10 +51,9 @@ export class LocalEngine {
         const previous = await this.repo.session(key);
         const flow = (await this.repo.publication(bot.active_flow))!.flow;
         const command = normalizeStartInput(message.text);
-        const start = flow.nodes.find((n) => n.kind === "start");
+        const start = findStartBlock(flow.nodes, command);
         const stopped = command === "/stop";
-        if (!stopped && (!start || !matchesStartTrigger(start.text, command)))
-          return;
+        if (!stopped && !start) return;
         const session: Session = {
           chatId: message.chat.id,
           firstName: message.from?.first_name ?? "",

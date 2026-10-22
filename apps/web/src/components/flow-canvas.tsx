@@ -30,6 +30,7 @@ import {
   type EdgeChange,
 } from "@xyflow/react";
 import {
+  Copy,
   Link,
   Clock3,
   Flag,
@@ -91,10 +92,27 @@ const FlowCard = memo(function FlowCard({
   );
   const Icon = kindIcons[block.kind];
   const addBlock = useEditor((state) => state.addBlock);
+  const duplicate = useEditor((state) => state.duplicate);
   return (
     <article
       className={`flow-card accent-${defaultAccents[block.kind]} ${selected ? "is-selected" : ""} ${busyName ? "is-locked" : ""} kind-${block.kind}`}
     >
+      {canEdit && (
+        <div className="block-hover-actions nodrag nopan">
+          <button
+            type="button"
+            aria-label={`Копировать блок «${block.title}»`}
+            title="Копировать блок"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              duplicate(block.id, { select: false });
+            }}
+          >
+            <Copy size={16} />
+          </button>
+        </div>
+      )}
       {busyName && (
         <span className="block-lock-badge">Редактирует {busyName}</span>
       )}
@@ -347,20 +365,21 @@ function CanvasInner() {
   const [selectedEdges, setSelectedEdges] = useState<string[]>([]);
   const ref = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, setCenter } = useReactFlow();
-  const nodes = useMemo(
-    () =>
-      flow.nodes.map((block): CanvasNode => ({
-        id: block.id,
-        type: "block",
-        position: block.position,
-        data: getNodeData(block),
-        selected: block.id === selectedId,
-        deletable: block.kind !== "start" && canChange([block.id]),
-        draggable: canChange([block.id]),
-        connectable: editable && canChange([block.id]),
-      })),
-    [flow.nodes, selectedId, remote, editable],
-  );
+  const nodes = useMemo(() => {
+    const multipleStarts =
+      flow.nodes.filter((node) => node.kind === "start").length > 1;
+    return flow.nodes.map((block): CanvasNode => ({
+      id: block.id,
+      type: "block",
+      position: block.position,
+      data: getNodeData(block),
+      selected: block.id === selectedId,
+      deletable:
+        canChange([block.id]) && (block.kind !== "start" || multipleStarts),
+      draggable: canChange([block.id]),
+      connectable: editable && canChange([block.id]),
+    }));
+  }, [flow.nodes, selectedId, remote, editable]);
   const edges = useMemo(
     () =>
       flow.edges.map((edge) => ({
@@ -486,35 +505,39 @@ function CanvasInner() {
                 <X size={15} />
               </IconButton>
             </div>
-            {(["message", "condition", "delay", "action"] as BlockKind[]).map(
-              (kind) => {
-                const Icon = kindIcons[kind];
-                return (
-                  <button key={kind} onClick={() => add(kind)}>
-                    <span
-                      className={`block-icon accent-${defaultAccents[kind]}`}
-                    >
-                      <Icon size={17} />
-                    </span>
-                    <span>
-                      <strong>{kindLabels[kind]}</strong>
-                      <small>
+            {(
+              [
+                "start",
+                "message",
+                "condition",
+                "delay",
+                "action",
+              ] as BlockKind[]
+            ).map((kind) => {
+              const Icon = kindIcons[kind];
+              return (
+                <button key={kind} onClick={() => add(kind)}>
+                  <span className={`block-icon accent-${defaultAccents[kind]}`}>
+                    <Icon size={17} />
+                  </span>
+                  <span>
+                    <strong>{kindLabels[kind]}</strong>
+                    <small>
+                      {
                         {
-                          {
-                            message: "Текст и кнопки",
-                            condition: "Разделить на две ветки",
-                            delay: "Подождать перед следующим шагом",
-                            action: "Добавить метку подписчику",
-                            start: "Вход в сценарий",
-                          }[kind]
-                        }
-                      </small>
-                    </span>
-                    <Plus size={15} />
-                  </button>
-                );
-              },
-            )}
+                          message: "Текст и кнопки",
+                          condition: "Разделить на две ветки",
+                          delay: "Подождать перед следующим шагом",
+                          action: "Добавить метку подписчику",
+                          start: "Вход в сценарий",
+                        }[kind]
+                      }
+                    </small>
+                  </span>
+                  <Plus size={15} />
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

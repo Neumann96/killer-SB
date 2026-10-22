@@ -93,7 +93,7 @@ type EditorState = {
     sourceId?: string,
     sourceHandle?: string,
   ) => string;
-  duplicate: (id: string) => void;
+  duplicate: (id: string, options?: { select?: boolean }) => void;
   remove: (id: string) => void;
   connect: (source: string, target: string, handle: string) => void;
   disconnect: (edgeIds: string[]) => void;
@@ -223,6 +223,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       set(change(state, { ...state.flow, title }, "title"));
   },
   addBlock(kind, position, sourceId, sourceHandle = "next") {
+    if (kind === "start" && sourceId) return "";
     if (!canChange(sourceId ? [sourceId] : [])) return "";
     const state = get();
     const id = crypto.randomUUID();
@@ -295,7 +296,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     });
     return id;
   },
-  duplicate(id) {
+  duplicate(id, options) {
     if (!canChange()) return;
     const state = get();
     const original = state.flow.nodes.find((node) => node.id === id);
@@ -308,7 +309,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     };
     set({
       ...change(state, { ...state.flow, nodes: [...state.flow.nodes, copy] }),
-      selectedId: copy.id,
+      selectedId: options?.select === false ? state.selectedId : copy.id,
     });
   },
   remove(id) {
@@ -322,7 +323,10 @@ export const useEditor = create<EditorState>((set, get) => ({
       ])
     )
       return;
-    if (state.flow.nodes.find((node) => node.id === id)?.kind === "start")
+    if (
+      state.flow.nodes.find((node) => node.id === id)?.kind === "start" &&
+      !state.flow.nodes.some((node) => node.kind === "start" && node.id !== id)
+    )
       return;
     set({
       ...change(state, {

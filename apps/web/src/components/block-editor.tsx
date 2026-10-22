@@ -93,6 +93,11 @@ function MessageSections() {
 }
 
 export function BlockEditor() {
+  const hasOtherStart = useEditor((state) =>
+    state.flow.nodes.some(
+      (node) => node.kind === "start" && node.id !== state.selectedId,
+    ),
+  );
   const remote = useEditor((s) => s.remote);
   const sheetId = useEditor((s) => s.activeSheetId);
   const storageMessage = useEditor((s) => s.storageMessage);
@@ -240,16 +245,14 @@ export function BlockEditor() {
         <div className="block-editor-actions">
           <IconButton
             label="Копировать блок"
-            disabled={
-              block.kind === "start" || !remote?.project.permissions.edit
-            }
+            disabled={!remote?.project.permissions.edit}
             onClick={() => useEditor.getState().duplicate(block.id)}
           >
             <Copy size={16} />
           </IconButton>
           <IconButton
             label="Удалить блок"
-            disabled={block.kind === "start" || !editable}
+            disabled={(block.kind === "start" && !hasOtherStart) || !editable}
             onClick={() => useEditor.getState().remove(block.id)}
           >
             <Trash2 size={16} />
@@ -297,7 +300,7 @@ export function BlockEditor() {
               <p className="editor-help" id="start-command-help">
                 Разделяйте через ; — сработает любой вариант. Например: /start;
                 /lesson; promo. Тег promo также сработает при входе по ссылке с
-                start=promo. /start принимает любую метку входа.
+                start=promo. Точная метка важнее общего /start.
               </p>
             </Section>
           )}

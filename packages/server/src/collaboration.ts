@@ -833,15 +833,25 @@ export class CollaborationRepository {
       )
         return fail(409, "Перед изменением откройте блок для редактирования.");
     }
+    const removedStarts = new Set(
+      delta.flatMap((change) =>
+        change.entity === "node" &&
+        change.before?.kind === "start" &&
+        !change.after
+          ? [change.id]
+          : [],
+      ),
+    );
     if (
-      delta.some(
-        (change) =>
-          change.entity === "node" &&
-          change.before?.kind === "start" &&
-          !change.after,
+      removedStarts.size &&
+      !flow.nodes.some(
+        (node) => node.kind === "start" && !removedStarts.has(node.id),
+      ) &&
+      !delta.some(
+        (change) => change.entity === "node" && change.after?.kind === "start",
       )
     )
-      return fail(422, "Стартовый блок нельзя удалить.");
+      return fail(422, "Последний стартовый блок нельзя удалить.");
     if (
       delta.some(
         (change) => change.entity === "node" && change.before && change.after,

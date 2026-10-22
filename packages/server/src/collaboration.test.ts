@@ -160,6 +160,116 @@ describe("accounts and project isolation", () => {
   });
 });
 describe("exclusive block leases and shared changes", () => {
+  it("keeps one start when two editors concurrently delete different starts", async () => {
+    const { repo, first, second, project, doc, a, b } = await shared();
+    const extra = {
+      ...createBlock("start", "extra-start", { x: 100, y: 800 }),
+      text: "/lesson",
+    };
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, [
+        { entity: "node", id: extra.id, before: null, after: extra },
+      ]),
+    );
+    const before = (await repo.snapshot(first.user.id, project.id, doc)).flow;
+    const remove = (id: string) =>
+      diffFlows(before, {
+        ...before,
+        nodes: before.nodes.filter((node) => node.id !== id),
+        edges: before.edges.filter((edge) => edge.source !== id),
+      });
+    const results = await Promise.allSettled([
+      repo.command(first.user.id, project.id, doc, command(a, remove("start"))),
+      repo.command(
+        second.user.id,
+        project.id,
+        doc,
+        command(b, remove(extra.id)),
+      ),
+    ]);
+    expect(
+      results.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
+    expect(
+      results.filter((result) => result.status === "rejected"),
+    ).toHaveLength(1);
+    expect(
+      (await repo.snapshot(first.user.id, project.id, doc)).flow.nodes.filter(
+        (node) => node.kind === "start",
+      ),
+    ).toHaveLength(1);
+  });
+  it("saves extra starts, undoes their creation/deletion, and atomically protects the last", async () => {
+    const { repo, first, project, doc, a } = await shared();
+    const node = {
+      ...createBlock("start", "extra-start", { x: 100, y: 800 }),
+      text: "/lesson",
+    };
+    const addition = [
+      { entity: "node" as const, id: node.id, before: null, after: node },
+    ];
+    await repo.command(first.user.id, project.id, doc, command(a, addition));
+    expect(
+      (await repo.snapshot(first.user.id, project.id, doc)).flow.nodes.filter(
+        (item) => item.kind === "start",
+      ),
+    ).toHaveLength(2);
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, {}, "undo"),
+    );
+    expect(
+      (await repo.snapshot(first.user.id, project.id, doc)).flow.nodes.some(
+        (item) => item.id === node.id,
+      ),
+    ).toBe(false);
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, {}, "redo"),
+    );
+    const before = (await repo.snapshot(first.user.id, project.id, doc)).flow;
+    const after = {
+      ...before,
+      nodes: before.nodes.filter((item) => item.id !== "start"),
+      edges: before.edges.filter((edge) => edge.source !== "start"),
+    };
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, diffFlows(before, after)),
+    );
+    const lastRemoval = [
+      { entity: "node" as const, id: node.id, before: node, after: null },
+    ];
+    await expect(
+      repo.command(first.user.id, project.id, doc, command(a, lastRemoval)),
+    ).rejects.toThrow("Последний стартовый");
+    expect(
+      (await repo.snapshot(first.user.id, project.id, doc)).flow.nodes.some(
+        (item) => item.id === node.id,
+      ),
+    ).toBe(true);
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, {}, "undo"),
+    );
+    expect(
+      diffFlows(
+        before,
+        (await repo.snapshot(first.user.id, project.id, doc)).flow,
+      ),
+    ).toEqual([]);
+  });
   it("rejects concurrent edits to one block while allowing another block", async () => {
     const { repo, first, second, project, doc, a, b } = await shared();
     const lease = await repo.acquire(

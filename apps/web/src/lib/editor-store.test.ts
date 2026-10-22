@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { demoFlow } from "@killer-sb/domain";
+import { createBlock, demoFlow, type BlockKind } from "@killer-sb/domain";
 import { useEditor, serializeWorkspace } from "./editor-store";
 
 beforeEach(() =>
@@ -22,6 +22,53 @@ beforeEach(() =>
 );
 
 describe("editor transactions", () => {
+  it.each<BlockKind>(["start", "message", "condition", "delay", "action"])(
+    "copies %s from hover without opening or changing the current selection",
+    (kind) => {
+      const original = createBlock(kind, "copy-source", { x: 100, y: 200 });
+      useEditor.setState({
+        flow: {
+          ...useEditor.getState().flow,
+          nodes: [...useEditor.getState().flow.nodes, original],
+        },
+        selectedId: null,
+      });
+      const before = structuredClone(useEditor.getState().flow);
+      useEditor.getState().duplicate(original.id, { select: false });
+      const state = useEditor.getState();
+      const copy = state.flow.nodes.at(-1)!;
+      expect(copy.kind).toBe(kind);
+      expect(copy.id).not.toBe(original.id);
+      expect(copy.text).toBe(original.text);
+      expect(state.selectedId).toBeNull();
+      expect(state.flow.edges).toEqual(before.edges);
+      useEditor.getState().undo();
+      expect(useEditor.getState().flow).toEqual(before);
+      useEditor.getState().redo();
+      expect(useEditor.getState().flow.nodes.at(-1)?.id).toBe(copy.id);
+    },
+  );
+  it("adds/deletes extra starts but preserves the last and never inserts a start on an edge", () => {
+    const id = useEditor.getState().addBlock("start", { x: 0, y: 700 });
+    expect(
+      useEditor.getState().flow.nodes.filter((node) => node.kind === "start"),
+    ).toHaveLength(2);
+    useEditor.getState().remove("start");
+    expect(
+      useEditor.getState().flow.nodes.some((node) => node.id === "start"),
+    ).toBe(false);
+    useEditor.getState().remove(id);
+    expect(useEditor.getState().flow.nodes.some((node) => node.id === id)).toBe(
+      true,
+    );
+    useEditor.getState().undo();
+    expect(
+      useEditor.getState().flow.nodes.some((node) => node.id === "start"),
+    ).toBe(true);
+    expect(useEditor.getState().addBlock("start", undefined, "welcome")).toBe(
+      "",
+    );
+  });
   it("deletes a block together with edges and restores both with undo", () => {
     useEditor.getState().remove("courses");
     expect(
