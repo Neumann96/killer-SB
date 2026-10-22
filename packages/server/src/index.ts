@@ -305,7 +305,9 @@ export class LocalRepository {
         }
       | undefined;
     if (row && JSON.parse(row.value).owner === owner)
-      await this.db.prepare("DELETE FROM meta WHERE key='worker'").run();
+      await this.db
+        .prepare("DELETE FROM meta WHERE key='worker' AND value=?")
+        .run(row.value);
   }
   async reserve(bot: string, chatKey: string, now: number) {
     return await this.transaction(async () => {
@@ -350,6 +352,10 @@ export function getRepository(): LocalRepository {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   mkdirSync(keyDir, { recursive: true, mode: 0o700 });
   const keyPath = path.join(keyDir, "local-v1.key");
+  if (process.env.NODE_ENV === "production" && !existsSync(keyPath))
+    throw new Error(
+      "Production encryption key is missing; restore the existing key before starting",
+    );
   if (!existsSync(keyPath)) {
     const temporary = path.join(keyDir, `key-${randomUUID()}.tmp`);
     writeFileSync(temporary, randomBytes(32), { flag: "wx", mode: 0o600 });

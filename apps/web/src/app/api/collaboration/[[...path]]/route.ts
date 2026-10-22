@@ -123,8 +123,7 @@ async function dispatch(request: Request, context: Context) {
                 );
             };
             const stop = () => {
-              if (stopped || polling) return;
-              polling = true;
+              if (stopped) return;
               stopped = true;
               clearInterval(timer);
               unsubscribe();
@@ -134,7 +133,8 @@ async function dispatch(request: Request, context: Context) {
               } catch {}
             };
             const poll = async () => {
-              if (stopped) return;
+              if (stopped || polling) return;
+              polling = true;
               try {
                 const current = await repo.session(cookieToken(request));
                 if (!current)
@@ -186,7 +186,8 @@ async function dispatch(request: Request, context: Context) {
               timer = setInterval(poll, 1000);
             finish = stop;
             request.signal.addEventListener("abort", stop, { once: true });
-            poll();
+            if (request.signal.aborted) stop();
+            else void poll();
           },
           cancel() {
             finish();

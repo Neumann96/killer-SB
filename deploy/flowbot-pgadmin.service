@@ -1,0 +1,20 @@
+[Unit]
+Description=Flowbot pgAdmin web
+After=network.target postgresql@17-flowbot.service
+[Service]
+User=flowbot-pgadmin
+Group=flowbot-pgadmin
+WorkingDirectory=/opt/flowbot-pgadmin-venv/lib/python3.10/site-packages/pgadmin4
+ExecStart=/opt/flowbot-pgadmin-venv/bin/gunicorn --bind 127.0.0.1:5050 --workers=1 --threads=4 --timeout=90 pgAdmin4:app
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/flowbot-pgadmin
+UMask=0077
+MemoryHigh=180M
+MemoryMax=250M
+[Install]
+WantedBy=multi-user.target

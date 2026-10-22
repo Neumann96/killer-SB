@@ -1,0 +1,15 @@
+SERVER_MODE = True
+DATA_DIR = '/var/lib/flowbot-pgadmin'
+LOG_FILE = DATA_DIR + '/pgadmin.log'
+SQLITE_PATH = DATA_DIR + '/pgadmin.db'
+SESSION_DB_PATH = DATA_DIR + '/sessions'
+STORAGE_DIR = DATA_DIR + '/storage'
+AZURE_CREDENTIAL_CACHE_DIR = DATA_DIR + '/azurecredentialcache'
+KERBEROS_CCACHE_DIR = DATA_DIR + '/kerberoscache'
+SESSION_COOKIE_SECURE = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+PROXY_X_FOR_COUNT = 1
+PROXY_X_PROTO_COUNT = 1
+PROXY_X_HOST_COUNT = 0
+SECURITY_RECOVERABLE = False
+DEFAULT_BINARY_PATHS = {'pg-17': '/usr/lib/postgresql/17/bin'}
