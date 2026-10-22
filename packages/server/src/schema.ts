@@ -1,0 +1,24 @@
+export const sqliteSchema = `PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY,name TEXT NOT NULL,username TEXT NOT NULL,token TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,active_flow TEXT,offset INTEGER NOT NULL DEFAULT 0,cooldown INTEGER NOT NULL DEFAULT 0,activated_at INTEGER NOT NULL DEFAULT 0,last_error TEXT);
+      CREATE TABLE IF NOT EXISTS flows(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,bot_id TEXT NOT NULL,flow_id TEXT NOT NULL,node_id TEXT NOT NULL,run_id TEXT NOT NULL,step INTEGER NOT NULL,due INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS jobs_due ON jobs(state,due);
+      CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,payload TEXT NOT NULL,expires INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS updates(bot_id TEXT NOT NULL,update_id INTEGER NOT NULL,PRIMARY KEY(bot_id,update_id));
+      CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,next_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+
+      CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email_key TEXT UNIQUE NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,payload TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS account_sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS account_sessions_user ON account_sessions(user_id);
+      CREATE TABLE IF NOT EXISTS auth_attempts(id TEXT PRIMARY KEY,attempts INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,title TEXT NOT NULL,owner_id TEXT NOT NULL,legacy_import INTEGER NOT NULL DEFAULT 0);
+      CREATE TABLE IF NOT EXISTS project_members(project_id TEXT NOT NULL,user_id TEXT NOT NULL,permissions TEXT NOT NULL,PRIMARY KEY(project_id,user_id));
+      CREATE INDEX IF NOT EXISTS project_members_user ON project_members(user_id,project_id);
+      CREATE TABLE IF NOT EXISTS editor_documents(project_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,payload TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,checkpoint_revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project_id,id));
+      CREATE TABLE IF NOT EXISTS editor_leases(project_id TEXT NOT NULL,document_id TEXT NOT NULL,block_id TEXT NOT NULL,user_id TEXT NOT NULL,editor_id TEXT NOT NULL,token TEXT NOT NULL,generation TEXT NOT NULL,expires_at INTEGER NOT NULL,PRIMARY KEY(project_id,document_id,block_id));
+      CREATE TABLE IF NOT EXISTS editor_events(project_id TEXT NOT NULL,document_id TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(project_id,document_id,revision));
+      CREATE TABLE IF NOT EXISTS editor_operations(project_id TEXT NOT NULL,document_id TEXT NOT NULL,id TEXT NOT NULL,actor_id TEXT NOT NULL,signature TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(project_id,document_id,id));
+      CREATE TABLE IF NOT EXISTS editor_history(seq INTEGER PRIMARY KEY AUTOINCREMENT,project_id TEXT NOT NULL,document_id TEXT NOT NULL,user_id TEXT NOT NULL,group_id TEXT,updated_at INTEGER NOT NULL,state TEXT NOT NULL,payload TEXT NOT NULL);
+      CREATE INDEX IF NOT EXISTS editor_history_user ON editor_history(project_id,document_id,user_id,seq);`;

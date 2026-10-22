@@ -10,7 +10,6 @@ import {
 } from "../../../../packages/server/src/collaboration";
 import { CollaborationClient } from "./collaboration-client";
 import { setRemoteActions, useEditor } from "./editor-store";
-
 const opened: LocalRepository[] = [],
   clients: CollaborationClient[] = [];
 class Storage {
@@ -36,9 +35,9 @@ class Events {
     this.listeners.get(type)?.({ data: JSON.stringify(value) });
   }
 }
-afterEach(() => {
+afterEach(async () => {
   for (const client of clients.splice(0)) client.stop();
-  for (const repo of opened.splice(0)) repo.db.close();
+  for (const repo of opened.splice(0)) await repo.db.close();
   setRemoteActions(null);
   useEditor.setState({ remote: null });
   vi.unstubAllGlobals();
@@ -64,7 +63,7 @@ async function setup() {
       password: "TEST-only-password-2026",
     }),
     project = first.projects[0];
-  repo.importLegacy(first.user.id, project.id, {
+  await repo.importLegacy(first.user.id, project.id, {
     schemaVersion: 1,
     flow: demoFlow,
     publication: null,
@@ -79,19 +78,19 @@ async function setup() {
       if (action === project.id)
         data = {
           project,
-          documents: repo.documents(first.user.id, project.id),
+          documents: await repo.documents(first.user.id, project.id),
         };
       else if (action === "export")
-        data = repo.exportProject(first.user.id, project.id);
+        data = await repo.exportProject(first.user.id, project.id);
       else if (action === "sync")
-        data = repo.snapshot(
+        data = await repo.snapshot(
           first.user.id,
           project.id,
           demoFlow.id,
           body.pendingIds,
         );
       else if (action === "acquire")
-        data = repo.acquire(
+        data = await repo.acquire(
           first.user.id,
           project.id,
           demoFlow.id,
@@ -99,7 +98,7 @@ async function setup() {
           body.editorId,
         );
       else if (action === "release") {
-        repo.release(
+        await repo.release(
           first.user.id,
           project.id,
           demoFlow.id,
@@ -110,7 +109,7 @@ async function setup() {
         data = { ok: true };
       } else if (action === "commands") {
         if (transport.offline) throw new TypeError("Connection interrupted");
-        data = repo.command(first.user.id, project.id, demoFlow.id, body);
+        data = await repo.command(first.user.id, project.id, demoFlow.id, body);
         if (transport.loseAck) {
           transport.loseAck = false;
           throw new TypeError("Acknowledgement lost");
@@ -157,7 +156,7 @@ describe("client/server recovery contract", () => {
       useEditor.getState().flow.nodes.find((node) => node.id === "welcome")
         ?.text,
     ).toBe("Saved before lost acknowledgement");
-    expect(repo.history(first.user.id, project.id, demoFlow.id)).toEqual({
+    expect(await repo.history(first.user.id, project.id, demoFlow.id)).toEqual({
       undo: 1,
       redo: 0,
     });
@@ -171,7 +170,7 @@ describe("client/server recovery contract", () => {
       { timeout: 1000, interval: 5 },
     );
     await resumed.flush();
-    expect(repo.history(first.user.id, project.id, demoFlow.id)).toEqual({
+    expect(await repo.history(first.user.id, project.id, demoFlow.id)).toEqual({
       undo: 0,
       redo: 1,
     });
@@ -185,25 +184,25 @@ describe("client/server recovery contract", () => {
     await expect(client.flush()).rejects.toThrow("Connection interrupted");
     client.stop();
     transport.offline = false;
-    repo.db.prepare("UPDATE editor_leases SET expires_at=0").run();
+    await repo.db.prepare("UPDATE editor_leases SET expires_at=0").run();
     const other = await repo.register({
       name: "Colleague",
       email: `${randomUUID()}@example.test`,
       password: "TEST-only-password-2026",
     });
-    repo.changeMember(first.user.id, project.id, {
+    await repo.changeMember(first.user.id, project.id, {
       email: other.user.email,
       permissions: editorPermissions,
     });
     const editorId = randomUUID(),
-      lease = repo.acquire(
+      lease = await repo.acquire(
         other.user.id,
         project.id,
         demoFlow.id,
         "welcome",
         editorId,
       );
-    repo.command(other.user.id, project.id, demoFlow.id, {
+    await repo.command(other.user.id, project.id, demoFlow.id, {
       operationId: randomUUID(),
       editorId,
       kind: "edit",
@@ -218,7 +217,7 @@ describe("client/server recovery contract", () => {
         },
       ],
     });
-    repo.release(
+    await repo.release(
       other.user.id,
       project.id,
       demoFlow.id,
@@ -233,7 +232,8 @@ describe("client/server recovery contract", () => {
         ?.text,
     ).toBe("My unsent text");
     expect(
-      repo.snapshot(first.user.id, project.id, demoFlow.id).flow.nodes[1].text,
+      (await repo.snapshot(first.user.id, project.id, demoFlow.id)).flow
+        .nodes[1].text,
     ).toBe("Colleague's saved text");
     expect(
       (await resumed.exportProject()).sheets[0].flow.nodes.find(
@@ -254,7 +254,9 @@ describe("client/server recovery contract", () => {
     expect(
       useEditor.getState().flow.nodes.find((node) => node.id === "courses"),
     ).toBe(unchanged);
-    expect(repo.history(first.user.id, project.id, demoFlow.id).undo).toBe(1);
+    expect(
+      (await repo.history(first.user.id, project.id, demoFlow.id)).undo,
+    ).toBe(1);
     useEditor.getState().undo();
     await vi.waitFor(() => expect(useEditor.getState().remote?.redo).toBe(1), {
       timeout: 1000,

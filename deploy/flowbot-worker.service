@@ -1,0 +1,26 @@
+[Unit]
+Description=Flowbot Telegram worker
+After=network.target postgresql@17-flowbot.service
+
+[Service]
+Type=simple
+User=flowbot
+Group=flowbot
+WorkingDirectory=/opt/flowbot/current
+EnvironmentFile=/etc/flowbot/flowbot.env
+EnvironmentFile=-/opt/flowbot/current/release.env
+ExecStart=/opt/node/bin/node dist/worker.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=45
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/flowbot
+UMask=0077
+MemoryHigh=100M
+MemoryMax=180M
+
+[Install]
+WantedBy=multi-user.target

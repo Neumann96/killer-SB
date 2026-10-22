@@ -32,7 +32,6 @@ import {
   type Project,
 } from "@killer-sb/domain/collaboration";
 import { getRepository, LocalRepository } from "./index";
-
 export class CollaborationError extends Error {
   constructor(
     public status: number,
@@ -86,7 +85,11 @@ type LeaseRow = {
   generation: string;
   expires_at: number;
 };
-type OperationRow = { actor_id: string; signature: string; payload: string };
+type OperationRow = {
+  actor_id: string;
+  signature: string;
+  payload: string;
+};
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 const passwordHash = (password: string, salt: string) =>
@@ -99,7 +102,6 @@ const passwordHash = (password: string, salt: string) =>
       (error, result) => (error ? reject(error) : resolve(result)),
     ),
   );
-
 // Wakeups are an optimization. SSE also tails the indexed persistent event log,
 // so a different Next worker or a missed in-process notification cannot lose edits.
 const busKey = Symbol.for("flowbot.collaboration.wakeups");
@@ -125,7 +127,6 @@ function wake(projectId: string, documentId: string) {
   for (const callback of bus.get(`${projectId}:${documentId}`) ?? [])
     queueMicrotask(callback);
 }
-
 export class CollaborationRepository {
   readonly db;
   private documentsCache = new Map<
@@ -134,84 +135,73 @@ export class CollaborationRepository {
       revision: number;
       checkpoint: string;
       head: string | null;
-      value: { flow: Flow; publication: Publication | null };
+      value: {
+        flow: Flow;
+        publication: Publication | null;
+      };
     }
   >();
   constructor(readonly repository: LocalRepository) {
     this.db = repository.db;
-    repository.transaction(() => {
-      this.db.exec(`
-      CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,email_key TEXT UNIQUE NOT NULL,salt TEXT NOT NULL,password TEXT NOT NULL,payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS account_sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS account_sessions_user ON account_sessions(user_id);
-      CREATE TABLE IF NOT EXISTS auth_attempts(id TEXT PRIMARY KEY,attempts INTEGER NOT NULL,expires_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,title TEXT NOT NULL,owner_id TEXT NOT NULL,legacy_import INTEGER NOT NULL DEFAULT 0);
-      CREATE TABLE IF NOT EXISTS project_members(project_id TEXT NOT NULL,user_id TEXT NOT NULL,permissions TEXT NOT NULL,PRIMARY KEY(project_id,user_id));
-      CREATE INDEX IF NOT EXISTS project_members_user ON project_members(user_id,project_id);
-      CREATE TABLE IF NOT EXISTS editor_documents(project_id TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,payload TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 0,checkpoint_revision INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(project_id,id));
-      CREATE TABLE IF NOT EXISTS editor_leases(project_id TEXT NOT NULL,document_id TEXT NOT NULL,block_id TEXT NOT NULL,user_id TEXT NOT NULL,editor_id TEXT NOT NULL,token TEXT NOT NULL,generation TEXT NOT NULL,expires_at INTEGER NOT NULL,PRIMARY KEY(project_id,document_id,block_id));
-      CREATE TABLE IF NOT EXISTS editor_events(project_id TEXT NOT NULL,document_id TEXT NOT NULL,revision INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(project_id,document_id,revision));
-      CREATE TABLE IF NOT EXISTS editor_operations(project_id TEXT NOT NULL,document_id TEXT NOT NULL,id TEXT NOT NULL,actor_id TEXT NOT NULL,signature TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(project_id,document_id,id));
-      CREATE TABLE IF NOT EXISTS editor_history(seq INTEGER PRIMARY KEY AUTOINCREMENT,project_id TEXT NOT NULL,document_id TEXT NOT NULL,user_id TEXT NOT NULL,group_id TEXT,updated_at INTEGER NOT NULL,state TEXT NOT NULL,payload TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS editor_history_user ON editor_history(project_id,document_id,user_id,seq);
-    `);
-      const columns = this.db
-        .prepare("PRAGMA table_info(editor_documents)")
-        .all();
-      if (!columns.some((column) => column.name === "checkpoint_revision")) {
-        this.db.exec(
-          "ALTER TABLE editor_documents ADD COLUMN checkpoint_revision INTEGER NOT NULL DEFAULT 0; UPDATE editor_documents SET checkpoint_revision=revision",
-        );
-      }
-    });
   }
-  private userRow(id: string) {
-    return this.db.prepare("SELECT * FROM accounts WHERE id=?").get(id) as
-      | UserRow
-      | undefined;
+  private async userRow(id: string) {
+    return (await this.db
+      .prepare("SELECT * FROM accounts WHERE id=?")
+      .get(id)) as UserRow | undefined;
   }
-  account(id: string): Account {
-    const row = this.userRow(id);
+  async account(id: string): Promise<Account> {
+    const row = await this.userRow(id);
     if (!row) return fail(401, "Войдите в аккаунт.");
     return {
       id: row.id,
-      ...this.repository.decode<{ name: string; email: string }>(
-        row.payload,
-        `account:${row.id}`,
-      ),
+      ...this.repository.decode<{
+        name: string;
+        email: string;
+      }>(row.payload, `account:${row.id}`),
     };
   }
-  session(token: string | null): Account | null {
+  async session(token: string | null): Promise<Account | null> {
     if (!token || token.length > 100) return null;
-    const row = this.db
+    const row = (await this.db
       .prepare(
         "SELECT user_id FROM account_sessions WHERE id=? AND expires_at>?",
       )
-      .get(digest(token), Date.now()) as { user_id: string } | undefined;
-    return row ? this.account(row.user_id) : null;
+      .get(digest(token), Date.now())) as
+      | {
+          user_id: string;
+        }
+      | undefined;
+    return row ? await this.account(row.user_id) : null;
   }
-  logout(token: string | null) {
+  async logout(token: string | null) {
     if (token)
-      this.db
+      await this.db
         .prepare("DELETE FROM account_sessions WHERE id=?")
         .run(digest(token));
   }
-  configured() {
-    return Boolean(this.db.prepare("SELECT 1 FROM accounts LIMIT 1").get());
+  async configured() {
+    return Boolean(
+      await this.db.prepare("SELECT 1 FROM accounts LIMIT 1").get(),
+    );
   }
-  private attempt(key: string, maximum: number) {
-    this.repository.transaction(() => {
+  private async attempt(key: string, maximum: number) {
+    await this.repository.transaction(async () => {
       const id = this.repository.privateLookup(key),
         now = Date.now();
-      const row = this.db
+      const row = (await this.db
         .prepare("SELECT attempts,expires_at FROM auth_attempts WHERE id=?")
-        .get(id) as { attempts: number; expires_at: number } | undefined;
+        .get(id)) as
+        | {
+            attempts: number;
+            expires_at: number;
+          }
+        | undefined;
       if (row && row.expires_at > now && row.attempts >= maximum)
         return fail(
           429,
           "Слишком много попыток. Попробуйте через несколько минут.",
         );
-      this.db
+      await this.db
         .prepare(
           "INSERT INTO auth_attempts VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET attempts=excluded.attempts,expires_at=excluded.expires_at",
         )
@@ -222,9 +212,9 @@ export class CollaborationRepository {
         );
     });
   }
-  private newSession(userId: string) {
+  private async newSession(userId: string) {
     const token = randomBytes(32).toString("base64url");
-    this.db
+    await this.db
       .prepare("INSERT INTO account_sessions VALUES(?,?,?)")
       .run(digest(token), userId, Date.now() + 7 * 86400000);
     return token;
@@ -237,14 +227,14 @@ export class CollaborationRepository {
         name: z.string().trim().min(1).max(80),
       })
       .parse(input);
-    this.attempt("register-global", 30);
+    await this.attempt("register-global", 30);
     const salt = randomBytes(16).toString("hex"),
       password = (await passwordHash(data.password, salt)).toString("hex"),
       id = randomUUID();
-    return this.repository.transaction(() => {
-      const first = !this.configured();
+    return await this.repository.transaction(async () => {
+      const first = !(await this.configured());
       try {
-        this.db
+        await this.db
           .prepare("INSERT INTO accounts VALUES(?,?,?,?,?)")
           .run(
             id,
@@ -256,19 +246,25 @@ export class CollaborationRepository {
               `account:${id}`,
             ),
           );
-      } catch {
+      } catch (error) {
+        if (
+          !["23505", "ERR_SQLITE_ERROR"].includes(
+            (error as { code?: string }).code ?? "",
+          )
+        )
+          throw error;
         return fail(409, "Аккаунт с таким email уже существует.");
       }
       if (first) {
-        const project = this.createProjectInside(id, "Мой проект", true);
-        this.db
+        const project = await this.createProjectInside(id, "Мой проект", true);
+        await this.db
           .prepare("UPDATE bots SET project_id=? WHERE project_id IS NULL")
           .run(project.id);
       }
       return {
-        user: this.account(id),
-        token: this.newSession(id),
-        projects: this.projects(id),
+        user: await this.account(id),
+        token: await this.newSession(id),
+        projects: await this.projects(id),
       };
     });
   }
@@ -276,36 +272,36 @@ export class CollaborationRepository {
     const data = z
       .object({ email: emailSchema, password: z.string().max(256) })
       .parse(input);
-    this.attempt(`login:${data.email}`, 8);
-    this.attempt("login-global", 100);
-    const row = this.db
+    await this.attempt(`login:${data.email}`, 8);
+    await this.attempt("login-global", 100);
+    const row = (await this.db
       .prepare("SELECT * FROM accounts WHERE email_key=?")
-      .get(this.repository.privateLookup(data.email)) as UserRow | undefined;
+      .get(this.repository.privateLookup(data.email))) as UserRow | undefined;
     const hash = await passwordHash(
       data.password,
       row?.salt ?? "flowbot-missing-account-salt",
     );
     if (!row || !timingSafeEqual(hash, Buffer.from(row.password, "hex")))
       return fail(401, "Неверный email или пароль.");
-    this.db
+    await this.db
       .prepare("DELETE FROM auth_attempts WHERE id=?")
       .run(this.repository.privateLookup(`login:${data.email}`));
     return {
-      user: this.account(row.id),
-      token: this.newSession(row.id),
-      projects: this.projects(row.id),
+      user: await this.account(row.id),
+      token: await this.newSession(row.id),
+      projects: await this.projects(row.id),
     };
   }
-  permission(
+  async permission(
     userId: string,
     projectId: string,
     capability?: keyof Permissions,
-  ): Project {
-    const project = this.db
+  ): Promise<Project> {
+    const project = (await this.db
       .prepare(
         "SELECT projects.*,project_members.permissions FROM projects JOIN project_members ON project_members.project_id=projects.id WHERE projects.id=? AND project_members.user_id=?",
       )
-      .get(projectId, userId) as
+      .get(projectId, userId)) as
       | {
           id: string;
           title: string;
@@ -329,65 +325,79 @@ export class CollaborationRepository {
       legacyImport: Boolean(project.legacy_import),
     };
   }
-  projects(userId: string): Project[] {
-    const rows = this.db
+  async projects(userId: string): Promise<Project[]> {
+    const rows = (await this.db
       .prepare(
         "SELECT project_id FROM project_members WHERE user_id=? ORDER BY rowid",
       )
-      .all(userId) as { project_id: string }[];
-    return rows.map((row) => this.permission(userId, row.project_id));
+      .all(userId)) as {
+      project_id: string;
+    }[];
+    return await Promise.all(
+      rows.map(async (row) => await this.permission(userId, row.project_id)),
+    );
   }
-  private createProjectInside(
+  private async createProjectInside(
     userId: string,
     title: string,
     legacy = false,
-  ): Project {
+  ): Promise<Project> {
     const id = randomUUID();
-    this.db
+    await this.db
       .prepare("INSERT INTO projects VALUES(?,?,?,?)")
       .run(id, title, userId, legacy ? 1 : 0);
-    this.db
-      .prepare("INSERT INTO project_members VALUES(?,?,?)")
+    await this.db
+      .prepare(
+        "INSERT INTO project_members(project_id,user_id,permissions) VALUES(?,?,?)",
+      )
       .run(id, userId, JSON.stringify(ownerPermissions));
-    this.insertDocument(id, emptyFlow(randomUUID(), "Лист 1"));
-    return this.permission(userId, id);
+    await this.insertDocument(id, emptyFlow(randomUUID(), "Лист 1"));
+    return await this.permission(userId, id);
   }
-  createProject(userId: string, title: unknown) {
-    this.account(userId);
-    return this.repository.transaction(() =>
-      this.createProjectInside(
-        userId,
-        z.string().trim().min(1).max(100).parse(title),
-      ),
+  async createProject(userId: string, title: unknown) {
+    await this.account(userId);
+    return await this.repository.transaction(
+      async () =>
+        await this.createProjectInside(
+          userId,
+          z.string().trim().min(1).max(100).parse(title),
+        ),
     );
   }
-  members(userId: string, projectId: string): Member[] {
-    const project = this.permission(userId, projectId, "members");
-    return (
-      this.db
-        .prepare(
-          "SELECT user_id,permissions FROM project_members WHERE project_id=?",
-        )
-        .all(projectId) as { user_id: string; permissions: string }[]
-    ).map((row) => ({
-      ...this.account(row.user_id),
-      owner: row.user_id === project.ownerId,
-      permissions:
-        row.user_id === project.ownerId
-          ? ownerPermissions
-          : permissionsSchema.parse(JSON.parse(row.permissions)),
-    }));
+  async members(userId: string, projectId: string): Promise<Member[]> {
+    const project = await this.permission(userId, projectId, "members");
+    return await Promise.all(
+      (
+        (await this.db
+          .prepare(
+            "SELECT user_id,permissions FROM project_members WHERE project_id=?",
+          )
+          .all(projectId)) as {
+          user_id: string;
+          permissions: string;
+        }[]
+      ).map(async (row) => ({
+        ...(await this.account(row.user_id)),
+        owner: row.user_id === project.ownerId,
+        permissions:
+          row.user_id === project.ownerId
+            ? ownerPermissions
+            : permissionsSchema.parse(JSON.parse(row.permissions)),
+      })),
+    );
   }
-  changeMember(userId: string, projectId: string, input: unknown) {
+  async changeMember(userId: string, projectId: string, input: unknown) {
     const data = z
       .object({ email: emailSchema, permissions: permissionsSchema.nullable() })
       .parse(input);
-    return this.repository.transaction(() => {
-      const project = this.permission(userId, projectId, "members");
-      const target = this.db
+    return await this.repository.transaction(async () => {
+      const project = await this.permission(userId, projectId, "members");
+      const target = (await this.db
         .prepare("SELECT id FROM accounts WHERE email_key=?")
-        .get(this.repository.privateLookup(data.email)) as
-        | { id: string }
+        .get(this.repository.privateLookup(data.email))) as
+        | {
+            id: string;
+          }
         | undefined;
       if (!target)
         return fail(
@@ -396,11 +406,15 @@ export class CollaborationRepository {
         );
       if (target.id === project.ownerId)
         return fail(403, "Права владельца проекта нельзя изменить.");
-      const current = this.db
+      const current = (await this.db
         .prepare(
           "SELECT permissions FROM project_members WHERE project_id=? AND user_id=?",
         )
-        .get(projectId, target.id) as { permissions: string } | undefined;
+        .get(projectId, target.id)) as
+        | {
+            permissions: string;
+          }
+        | undefined;
       if (
         project.ownerId !== userId &&
         current &&
@@ -423,31 +437,31 @@ export class CollaborationRepository {
       )
         return fail(403, "Эти права может изменить только владелец.");
       if (data.permissions)
-        this.db
+        await this.db
           .prepare(
-            "INSERT INTO project_members VALUES(?,?,?) ON CONFLICT(project_id,user_id) DO UPDATE SET permissions=excluded.permissions",
+            "INSERT INTO project_members(project_id,user_id,permissions) VALUES(?,?,?) ON CONFLICT(project_id,user_id) DO UPDATE SET permissions=excluded.permissions",
           )
           .run(projectId, target.id, JSON.stringify(data.permissions));
       else
-        this.db
+        await this.db
           .prepare(
             "DELETE FROM project_members WHERE project_id=? AND user_id=?",
           )
           .run(projectId, target.id);
       if (!data.permissions?.edit)
-        this.db
+        await this.db
           .prepare("DELETE FROM editor_leases WHERE project_id=? AND user_id=?")
           .run(projectId, target.id);
-      return this.members(userId, projectId);
+      return await this.members(userId, projectId);
     });
   }
-  private insertDocument(
+  private async insertDocument(
     projectId: string,
     flow: Flow,
     publication: Publication | null = null,
   ) {
     assertStructure(flow);
-    this.db
+    await this.db
       .prepare(
         "INSERT INTO editor_documents(project_id,id,title,payload,revision,checkpoint_revision) VALUES(?,?,?,?,0,0)",
       )
@@ -461,35 +475,38 @@ export class CollaborationRepository {
         ),
       );
   }
-  documents(userId: string, projectId: string) {
-    this.permission(userId, projectId);
-    return this.db
+  async documents(userId: string, projectId: string) {
+    await this.permission(userId, projectId);
+    return (await this.db
       .prepare(
         "SELECT id,title FROM editor_documents WHERE project_id=? ORDER BY rowid",
       )
-      .all(projectId) as { id: string; title: string }[];
+      .all(projectId)) as {
+      id: string;
+      title: string;
+    }[];
   }
-  createDocument(userId: string, projectId: string, title: unknown) {
-    return this.repository.transaction(() => {
-      this.permission(userId, projectId, "edit");
-      if (this.documents(userId, projectId).length >= 50)
+  async createDocument(userId: string, projectId: string, title: unknown) {
+    return await this.repository.transaction(async () => {
+      await this.permission(userId, projectId, "edit");
+      if ((await this.documents(userId, projectId)).length >= 50)
         return fail(422, "В проекте может быть до 50 листов.");
       const flow = emptyFlow(
         randomUUID(),
         z.string().trim().min(1).max(100).parse(title),
       );
-      this.insertDocument(projectId, flow);
+      await this.insertDocument(projectId, flow);
       return { id: flow.id, title: flow.title };
     });
   }
-  importLegacy(userId: string, projectId: string, input: unknown) {
+  async importLegacy(userId: string, projectId: string, input: unknown) {
     const data = readWorkspace(input);
-    return this.repository.transaction(() => {
-      const project = this.permission(userId, projectId, "edit");
+    return await this.repository.transaction(async () => {
+      const project = await this.permission(userId, projectId, "edit");
       if (project.ownerId !== userId || !project.legacyImport)
         return fail(409, "Перенос уже выполнен или недоступен этому проекту.");
       if (
-        this.db
+        await this.db
           .prepare(
             "SELECT 1 FROM editor_documents WHERE project_id=? AND revision>0 LIMIT 1",
           )
@@ -499,25 +516,28 @@ export class CollaborationRepository {
           409,
           "В проекте уже есть изменения. Исходные данные сохранены в браузере.",
         );
-      this.db
+      await this.db
         .prepare("DELETE FROM editor_documents WHERE project_id=?")
         .run(projectId);
       for (const sheet of data.sheets)
-        this.insertDocument(projectId, sheet.flow, sheet.publication);
-      this.db
+        await this.insertDocument(projectId, sheet.flow, sheet.publication);
+      await this.db
         .prepare("UPDATE projects SET legacy_import=0 WHERE id=?")
         .run(projectId);
       return { activeId: data.activeSheetId };
     });
   }
-  private documentRow(projectId: string, documentId: string): DocumentRow {
-    const row = this.db
+  private async documentRow(
+    projectId: string,
+    documentId: string,
+  ): Promise<DocumentRow> {
+    const row = (await this.db
       .prepare("SELECT * FROM editor_documents WHERE project_id=? AND id=?")
-      .get(projectId, documentId) as DocumentRow | undefined;
+      .get(projectId, documentId)) as DocumentRow | undefined;
     if (!row) return fail(404, "Лист не найден.");
     return row;
   }
-  private payload(row: DocumentRow) {
+  private async payload(row: DocumentRow) {
     const key = `${row.project_id}:${row.id}`,
       cached = this.documentsCache.get(key);
     // Verify the cached journal head too: a surrounding transaction might have
@@ -525,12 +545,14 @@ export class CollaborationRepository {
     const cachedHead =
       cached && cached.revision > row.checkpoint_revision
         ? ((
-            this.db
+            (await this.db
               .prepare(
                 "SELECT payload FROM editor_events WHERE project_id=? AND document_id=? AND revision=?",
               )
-              .get(row.project_id, row.id, cached.revision) as
-              | { payload: string }
+              .get(row.project_id, row.id, cached.revision)) as
+              | {
+                  payload: string;
+                }
               | undefined
           )?.payload ?? null)
         : null;
@@ -542,17 +564,17 @@ export class CollaborationRepository {
       cached.head === cachedHead;
     let value = usable
       ? cached.value
-      : this.repository.decode<{ flow: Flow; publication: Publication | null }>(
-          row.payload,
-          `document:${key}`,
-        );
+      : this.repository.decode<{
+          flow: Flow;
+          publication: Publication | null;
+        }>(row.payload, `document:${key}`);
     let revision = usable ? cached.revision : row.checkpoint_revision,
       head = usable ? cached.head : null;
-    const events = this.db
+    const events = (await this.db
       .prepare(
         "SELECT revision,payload FROM editor_events WHERE project_id=? AND document_id=? AND revision>? AND revision<=? ORDER BY revision",
       )
-      .all(row.project_id, row.id, revision, row.revision) as {
+      .all(row.project_id, row.id, revision, row.revision)) as {
       revision: number;
       payload: string;
     }[];
@@ -585,16 +607,16 @@ export class CollaborationRepository {
       this.documentsCache.delete(this.documentsCache.keys().next().value!);
     return value;
   }
-  history(
+  async history(
     userId: string,
     projectId: string,
     documentId: string,
-  ): HistoryCounts {
-    const rows = this.db
+  ): Promise<HistoryCounts> {
+    const rows = (await this.db
       .prepare(
         "SELECT state,count(*) AS amount FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? GROUP BY state",
       )
-      .all(projectId, documentId, userId) as {
+      .all(projectId, documentId, userId)) as {
       state: string;
       amount: number;
     }[];
@@ -603,60 +625,69 @@ export class CollaborationRepository {
       redo: rows.find((row) => row.state === "undone")?.amount ?? 0,
     };
   }
-  leases(projectId: string, documentId: string): BlockLease[] {
-    return (
-      this.db
-        .prepare(
-          "SELECT * FROM editor_leases WHERE project_id=? AND document_id=? AND expires_at>? ORDER BY block_id",
-        )
-        .all(projectId, documentId, Date.now()) as LeaseRow[]
-    ).map((row) => ({
-      blockId: row.block_id,
-      userId: row.user_id,
-      editorId: row.editor_id,
-      name: this.account(row.user_id).name,
-      generation: row.generation,
-      expiresAt: row.expires_at,
-    }));
+  async leases(projectId: string, documentId: string): Promise<BlockLease[]> {
+    return await Promise.all(
+      (
+        (await this.db
+          .prepare(
+            "SELECT * FROM editor_leases WHERE project_id=? AND document_id=? AND expires_at>? ORDER BY block_id",
+          )
+          .all(projectId, documentId, Date.now())) as LeaseRow[]
+      ).map(async (row) => ({
+        blockId: row.block_id,
+        userId: row.user_id,
+        editorId: row.editor_id,
+        name: (await this.account(row.user_id)).name,
+        generation: row.generation,
+        expiresAt: row.expires_at,
+      })),
+    );
   }
-  snapshot(
+  async snapshot(
     userId: string,
     projectId: string,
     documentId: string,
     pending: string[] = [],
-  ): DocumentSnapshot {
-    this.permission(userId, projectId);
-    const row = this.documentRow(projectId, documentId);
-    return {
-      ...structuredClone(this.payload(row)),
-      revision: row.revision,
-      leases: this.leases(projectId, documentId),
-      history: this.history(userId, projectId, documentId),
-      acknowledged: pending
-        .slice(0, 200)
-        .filter((id) =>
-          Boolean(
-            this.db
-              .prepare(
-                "SELECT 1 FROM editor_operations WHERE project_id=? AND document_id=? AND id=? AND actor_id=?",
-              )
-              .get(projectId, documentId, id, userId),
-          ),
-        ),
-    };
+  ): Promise<DocumentSnapshot> {
+    return this.repository.transaction(async () => {
+      await this.permission(userId, projectId);
+      const row = await this.documentRow(projectId, documentId);
+      const acknowledged: string[] = [];
+      for (const id of pending.slice(0, 200)) {
+        if (
+          await this.db
+            .prepare(
+              "SELECT 1 FROM editor_operations WHERE project_id=? AND document_id=? AND id=? AND actor_id=?",
+            )
+            .get(projectId, documentId, id, userId)
+        )
+          acknowledged.push(id);
+      }
+      return {
+        ...structuredClone(await this.payload(row)),
+        revision: row.revision,
+        leases: await this.leases(projectId, documentId),
+        history: await this.history(userId, projectId, documentId),
+        acknowledged,
+      };
+    });
   }
-  exportProject(userId: string, projectId: string) {
-    const documents = this.documents(userId, projectId);
+  async exportProject(userId: string, projectId: string) {
+    const documents = await this.documents(userId, projectId);
     return {
       schemaVersion: 2,
       activeSheetId: documents[0]?.id,
-      sheets: documents.map((doc) => ({
-        id: doc.id,
-        ...structuredClone(this.payload(this.documentRow(projectId, doc.id))),
-      })),
+      sheets: await Promise.all(
+        documents.map(async (doc) => ({
+          id: doc.id,
+          ...structuredClone(
+            await this.payload(await this.documentRow(projectId, doc.id)),
+          ),
+        })),
+      ),
     };
   }
-  acquire(
+  async acquire(
     userId: string,
     projectId: string,
     documentId: string,
@@ -665,19 +696,19 @@ export class CollaborationRepository {
   ) {
     idSchema.parse(blockId);
     z.string().uuid().parse(editorId);
-    const result = this.repository.transaction(() => {
-      this.permission(userId, projectId, "edit");
+    const result = await this.repository.transaction(async () => {
+      await this.permission(userId, projectId, "edit");
       if (
-        !this.payload(this.documentRow(projectId, documentId)).flow.nodes.some(
-          (node) => node.id === blockId,
-        )
+        !(
+          await this.payload(await this.documentRow(projectId, documentId))
+        ).flow.nodes.some((node) => node.id === blockId)
       )
         return fail(404, "Блок не найден.");
-      const existing = this.db
+      const existing = (await this.db
         .prepare(
           "SELECT * FROM editor_leases WHERE project_id=? AND document_id=? AND block_id=?",
         )
-        .get(projectId, documentId, blockId) as LeaseRow | undefined;
+        .get(projectId, documentId, blockId)) as LeaseRow | undefined;
       if (
         existing &&
         existing.expires_at > Date.now() &&
@@ -685,12 +716,12 @@ export class CollaborationRepository {
       )
         return fail(
           423,
-          `Блок редактирует ${this.account(existing.user_id).name}.`,
+          `Блок редактирует ${(await this.account(existing.user_id)).name}.`,
         );
       const token = randomBytes(24).toString("base64url"),
         generation = randomUUID(),
         expiresAt = Date.now() + 30000;
-      this.db
+      await this.db
         .prepare(
           "INSERT INTO editor_leases VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(project_id,document_id,block_id) DO UPDATE SET user_id=excluded.user_id,editor_id=excluded.editor_id,token=excluded.token,generation=excluded.generation,expires_at=excluded.expires_at",
         )
@@ -711,13 +742,13 @@ export class CollaborationRepository {
         token,
         generation,
         expiresAt,
-        name: this.account(userId).name,
+        name: (await this.account(userId)).name,
       };
     });
     wake(projectId, documentId);
     return result;
   }
-  renew(
+  async renew(
     userId: string,
     projectId: string,
     documentId: string,
@@ -725,8 +756,8 @@ export class CollaborationRepository {
     editorId: string,
     token: string,
   ) {
-    this.permission(userId, projectId, "edit");
-    const result = this.db
+    await this.permission(userId, projectId, "edit");
+    const result = await this.db
       .prepare(
         "UPDATE editor_leases SET expires_at=? WHERE project_id=? AND document_id=? AND block_id=? AND user_id=? AND editor_id=? AND token=? AND expires_at>?",
       )
@@ -744,7 +775,7 @@ export class CollaborationRepository {
       return fail(409, "Право редактирования истекло. Откройте блок заново.");
     wake(projectId, documentId);
   }
-  release(
+  async release(
     userId: string,
     projectId: string,
     documentId: string,
@@ -752,15 +783,15 @@ export class CollaborationRepository {
     editorId: string,
     token: string,
   ) {
-    this.permission(userId, projectId);
-    this.db
+    await this.permission(userId, projectId);
+    await this.db
       .prepare(
         "DELETE FROM editor_leases WHERE project_id=? AND document_id=? AND block_id=? AND user_id=? AND editor_id=? AND token=?",
       )
       .run(projectId, documentId, blockId, userId, editorId, token);
     wake(projectId, documentId);
   }
-  private checkChanges(
+  private async checkChanges(
     userId: string,
     projectId: string,
     documentId: string,
@@ -769,20 +800,22 @@ export class CollaborationRepository {
     command: Command,
   ) {
     for (const blockId of touchedBlocks(delta)) {
-      const row = this.db
+      const row = (await this.db
         .prepare(
           "SELECT * FROM editor_leases WHERE project_id=? AND document_id=? AND block_id=? AND expires_at>?",
         )
-        .get(projectId, documentId, blockId, Date.now()) as
-        | LeaseRow
-        | undefined;
+        .get(projectId, documentId, blockId, Date.now())) as
+        LeaseRow | undefined;
       const owned =
         row &&
         row.user_id === userId &&
         row.editor_id === command.editorId &&
         row.token === command.tokens[blockId];
       if (row && !owned)
-        return fail(423, `Блок редактирует ${this.account(row.user_id).name}.`);
+        return fail(
+          423,
+          `Блок редактирует ${(await this.account(row.user_id)).name}.`,
+        );
       if (
         delta.some(
           (change) => change.entity === "field" && change.id === blockId,
@@ -814,12 +847,12 @@ export class CollaborationRepository {
       )
         return fail(422, "Некорректное изменение.");
   }
-  command(
+  async command(
     userId: string,
     projectId: string,
     documentId: string,
     input: unknown,
-  ): DocumentEvent {
+  ): Promise<DocumentEvent> {
     const command = commandSchema.parse(input);
     const signature = digest(
       JSON.stringify({
@@ -828,15 +861,14 @@ export class CollaborationRepository {
         groupId: command.groupId ?? null,
       }),
     );
-    const result = this.repository.transaction(() => {
-      this.permission(userId, projectId, "edit");
-      const duplicate = this.db
+    const result = await this.repository.transaction(async () => {
+      await this.permission(userId, projectId, "edit");
+      const duplicate = (await this.db
         .prepare(
           "SELECT * FROM editor_operations WHERE project_id=? AND document_id=? AND id=?",
         )
-        .get(projectId, documentId, command.operationId) as
-        | OperationRow
-        | undefined;
+        .get(projectId, documentId, command.operationId)) as
+        OperationRow | undefined;
       if (duplicate) {
         if (duplicate.actor_id !== userId || duplicate.signature !== signature)
           return fail(409, "Идентификатор операции уже использован.");
@@ -846,15 +878,15 @@ export class CollaborationRepository {
         );
         return {
           ...event,
-          history: this.history(userId, projectId, documentId),
+          history: await this.history(userId, projectId, documentId),
         };
       }
-      const row = this.documentRow(projectId, documentId),
-        payload = this.payload(row);
+      const row = await this.documentRow(projectId, documentId),
+        payload = await this.payload(row);
       let historyRow: HistoryRow | undefined;
       let delta = command.delta ?? [];
       if (command.kind === "undo" || command.kind === "redo") {
-        historyRow = this.db
+        historyRow = (await this.db
           .prepare(
             `SELECT * FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? AND state=? ORDER BY seq ${command.kind === "undo" ? "DESC" : "ASC"} LIMIT 1`,
           )
@@ -863,7 +895,7 @@ export class CollaborationRepository {
             documentId,
             userId,
             command.kind === "undo" ? "applied" : "undone",
-          ) as HistoryRow | undefined;
+          )) as HistoryRow | undefined;
         if (!historyRow)
           return fail(409, "Нет действий для отмены или повтора.");
         const saved = this.repository.decode<Delta>(
@@ -892,7 +924,7 @@ export class CollaborationRepository {
             }
           : change;
       });
-      this.checkChanges(
+      await this.checkChanges(
         userId,
         projectId,
         documentId,
@@ -912,7 +944,7 @@ export class CollaborationRepository {
       }
       const nextRevision = row.revision + 1;
       if (nextRevision % 25 === 0)
-        this.db
+        await this.db
           .prepare(
             "UPDATE editor_documents SET title=?,payload=?,revision=?,checkpoint_revision=? WHERE project_id=? AND id=?",
           )
@@ -928,12 +960,12 @@ export class CollaborationRepository {
             documentId,
           );
       else
-        this.db
+        await this.db
           .prepare(
             "UPDATE editor_documents SET title=?,revision=? WHERE project_id=? AND id=?",
           )
           .run(flow.title, nextRevision, projectId, documentId);
-      this.db
+      await this.db
         .prepare(
           "DELETE FROM editor_leases WHERE project_id=? AND document_id=? AND block_id NOT IN (SELECT value FROM json_each(?))",
         )
@@ -944,7 +976,7 @@ export class CollaborationRepository {
         );
       const semantic = delta.filter((change) => change.entity !== "position");
       if (historyRow)
-        this.db
+        await this.db
           .prepare("UPDATE editor_history SET state=?,payload=? WHERE seq=?")
           .run(
             command.kind === "undo" ? "undone" : "applied",
@@ -955,16 +987,16 @@ export class CollaborationRepository {
             historyRow.seq,
           );
       else if (semantic.length) {
-        this.db
+        await this.db
           .prepare(
             "DELETE FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? AND state='undone'",
           )
           .run(projectId, documentId, userId);
-        const previous = this.db
+        const previous = (await this.db
           .prepare(
             "SELECT * FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? ORDER BY seq DESC LIMIT 1",
           )
-          .get(projectId, documentId, userId) as HistoryRow | undefined;
+          .get(projectId, documentId, userId)) as HistoryRow | undefined;
         if (
           command.groupId &&
           previous?.group_id === command.groupId &&
@@ -979,7 +1011,7 @@ export class CollaborationRepository {
             semantic,
           );
           if (combined.length)
-            this.db
+            await this.db
               .prepare(
                 "UPDATE editor_history SET payload=?,updated_at=? WHERE seq=?",
               )
@@ -992,11 +1024,11 @@ export class CollaborationRepository {
                 previous.seq,
               );
           else
-            this.db
+            await this.db
               .prepare("DELETE FROM editor_history WHERE seq=?")
               .run(previous.seq);
         } else
-          this.db
+          await this.db
             .prepare(
               "INSERT INTO editor_history(project_id,document_id,user_id,group_id,updated_at,state,payload) VALUES(?,?,?,?,?,'applied',?)",
             )
@@ -1011,7 +1043,7 @@ export class CollaborationRepository {
                 `history:${projectId}:${documentId}:${userId}`,
               ),
             );
-        this.db
+        await this.db
           .prepare(
             "DELETE FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? AND seq NOT IN (SELECT seq FROM editor_history WHERE project_id=? AND document_id=? AND user_id=? ORDER BY seq DESC LIMIT 50)",
           )
@@ -1022,13 +1054,13 @@ export class CollaborationRepository {
         operationId: command.operationId,
         actorId: userId,
         delta,
-        history: this.history(userId, projectId, documentId),
+        history: await this.history(userId, projectId, documentId),
       };
       const encoded = this.repository.encode(
         event,
         `operation:${projectId}:${documentId}:${command.operationId}`,
       );
-      this.db
+      await this.db
         .prepare("INSERT INTO editor_operations VALUES(?,?,?,?,?,?)")
         .run(
           projectId,
@@ -1038,7 +1070,7 @@ export class CollaborationRepository {
           signature,
           encoded,
         );
-      this.db
+      await this.db
         .prepare("INSERT INTO editor_events VALUES(?,?,?,?)")
         .run(
           projectId,
@@ -1054,19 +1086,19 @@ export class CollaborationRepository {
     wake(projectId, documentId);
     return result;
   }
-  events(
+  async events(
     userId: string,
     projectId: string,
     documentId: string,
     since: number,
-  ): DocumentEvent[] {
-    this.permission(userId, projectId);
+  ): Promise<DocumentEvent[]> {
+    await this.permission(userId, projectId);
     return (
-      this.db
+      (await this.db
         .prepare(
           "SELECT revision,payload FROM editor_events WHERE project_id=? AND document_id=? AND revision>? ORDER BY revision LIMIT 200",
         )
-        .all(projectId, documentId, since) as {
+        .all(projectId, documentId, since)) as {
         revision: number;
         payload: string;
       }[]
@@ -1077,25 +1109,25 @@ export class CollaborationRepository {
       ),
     );
   }
-  savePublication(
+  async savePublication(
     userId: string,
     projectId: string,
     documentId: string,
     publication: Publication,
   ) {
-    const event = this.repository.transaction(() => {
-      this.permission(userId, projectId, "publish");
-      const row = this.documentRow(projectId, documentId),
-        payload = this.payload(row);
+    const event = await this.repository.transaction(async () => {
+      await this.permission(userId, projectId, "publish");
+      const row = await this.documentRow(projectId, documentId),
+        payload = await this.payload(row);
       const event: DocumentEvent = {
         revision: row.revision + 1,
         operationId: randomUUID(),
         actorId: userId,
         delta: [],
-        history: this.history(userId, projectId, documentId),
+        history: await this.history(userId, projectId, documentId),
         publication,
       };
-      this.db
+      await this.db
         .prepare(
           "UPDATE editor_documents SET payload=?,revision=revision+1,checkpoint_revision=revision+1 WHERE project_id=? AND id=?",
         )
@@ -1107,7 +1139,7 @@ export class CollaborationRepository {
           projectId,
           documentId,
         );
-      this.db
+      await this.db
         .prepare("INSERT INTO editor_events VALUES(?,?,?,?)")
         .run(
           projectId,

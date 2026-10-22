@@ -10,14 +10,19 @@ import {
   readBody,
   requireAccount,
   sessionCookie,
+  secureCookies,
 } from "@/lib/server-http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-type Context = { params: Promise<{ path?: string[] }> };
+type Context = {
+  params: Promise<{
+    path?: string[];
+  }>;
+};
 const json = (data: unknown, headers: Record<string, string> = {}) =>
   Response.json(data, { headers: { "Cache-Control": "no-store", ...headers } });
 function sessionHeader(token: string, request: Request) {
-  return `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 604800 : 0}${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
+  return `${sessionCookie}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${token ? 604800 : 0}${secureCookies(request) ? "; Secure" : ""}`;
 }
 async function dispatch(request: Request, context: Context) {
   try {
@@ -28,15 +33,15 @@ async function dispatch(request: Request, context: Context) {
     const repo = getCollaborationRepository();
     if (root === "auth") {
       if (!mutate) {
-        const user = repo.session(cookieToken(request));
+        const user = await repo.session(cookieToken(request));
         return json({
           user,
-          configured: repo.configured(),
-          projects: user ? repo.projects(user.id) : [],
+          configured: await repo.configured(),
+          projects: user ? await repo.projects(user.id) : [],
         });
       }
       if (id === "logout") {
-        repo.logout(cookieToken(request));
+        await repo.logout(cookieToken(request));
         return json({ ok: true }, { "Set-Cookie": sessionHeader("", request) });
       }
       if (id === "login" || id === "register") {
@@ -47,45 +52,55 @@ async function dispatch(request: Request, context: Context) {
         );
       }
     }
-    const user = requireAccount(request);
+    const user = await requireAccount(request);
     if (root !== "projects") throw new CollaborationError(404, "Не найдено.");
     if (!id)
       return json(
         mutate
           ? {
-              project: repo.createProject(
+              project: await repo.createProject(
                 user.id,
-                ((await readBody(request)) as { title?: unknown }).title,
+                (
+                  (await readBody(request)) as {
+                    title?: unknown;
+                  }
+                ).title,
               ),
             }
-          : { projects: repo.projects(user.id) },
+          : { projects: await repo.projects(user.id) },
       );
     if (!section && !mutate)
       return json({
-        project: repo.permission(user.id, id),
-        documents: repo.documents(user.id, id),
+        project: await repo.permission(user.id, id),
+        documents: await repo.documents(user.id, id),
       });
     if (section === "members")
       return json({
         members: mutate
-          ? repo.changeMember(user.id, id, await readBody(request))
-          : repo.members(user.id, id),
+          ? await repo.changeMember(user.id, id, await readBody(request))
+          : await repo.members(user.id, id),
       });
     if (section === "export" && !mutate)
-      return json(repo.exportProject(user.id, id));
+      return json(await repo.exportProject(user.id, id));
     if (section === "import" && mutate)
-      return json(repo.importLegacy(user.id, id, await readBody(request)));
+      return json(
+        await repo.importLegacy(user.id, id, await readBody(request)),
+      );
     if (section === "documents") {
       if (!documentId && mutate)
         return json({
-          document: repo.createDocument(
+          document: await repo.createDocument(
             user.id,
             id,
-            ((await readBody(request)) as { title?: unknown }).title,
+            (
+              (await readBody(request)) as {
+                title?: unknown;
+              }
+            ).title,
           ),
         });
       if (documentId && action === "events" && !mutate) {
-        repo.permission(user.id, id);
+        await repo.permission(user.id, id);
         let revision = Math.max(
           0,
           Number(new URL(request.url).searchParams.get("since")) || 0,
@@ -95,17 +110,21 @@ async function dispatch(request: Request, context: Context) {
         const stream = new ReadableStream({
           start(controller) {
             let stopped = false,
+              polling = false,
               lastLeases = "",
               lastDocuments = "",
               ticks = 0;
-            const send = (type: string, value: unknown) =>
-              controller.enqueue(
-                encoder.encode(
-                  `event: ${type}\ndata: ${JSON.stringify(value)}\n\n`,
-                ),
-              );
+            const send = (type: string, value: unknown) => {
+              if (!stopped)
+                controller.enqueue(
+                  encoder.encode(
+                    `event: ${type}\ndata: ${JSON.stringify(value)}\n\n`,
+                  ),
+                );
+            };
             const stop = () => {
-              if (stopped) return;
+              if (stopped || polling) return;
+              polling = true;
               stopped = true;
               clearInterval(timer);
               unsubscribe();
@@ -114,14 +133,14 @@ async function dispatch(request: Request, context: Context) {
                 controller.close();
               } catch {}
             };
-            const poll = () => {
+            const poll = async () => {
               if (stopped) return;
               try {
-                const current = repo.session(cookieToken(request));
+                const current = await repo.session(cookieToken(request));
                 if (!current)
                   throw new CollaborationError(401, "Войдите в аккаунт.");
-                const project = repo.permission(user.id, id);
-                for (const event of repo.events(
+                const project = await repo.permission(user.id, id);
+                for (const event of await repo.events(
                   user.id,
                   id,
                   documentId,
@@ -129,11 +148,11 @@ async function dispatch(request: Request, context: Context) {
                 )) {
                   send("change", {
                     ...event,
-                    history: repo.history(user.id, id, documentId),
+                    history: await repo.history(user.id, id, documentId),
                   });
                   revision = event.revision;
                 }
-                const leases = repo.leases(id, documentId),
+                const leases = await repo.leases(id, documentId),
                   serialized = JSON.stringify(
                     leases.map(({ expiresAt: _, ...lease }) => lease),
                   );
@@ -141,7 +160,7 @@ async function dispatch(request: Request, context: Context) {
                   lastLeases = serialized;
                   send("leases", leases);
                 }
-                const documents = repo.documents(user.id, id),
+                const documents = await repo.documents(user.id, id),
                   documentList = JSON.stringify(documents);
                 if (documentList !== lastDocuments) {
                   lastDocuments = documentList;
@@ -149,7 +168,7 @@ async function dispatch(request: Request, context: Context) {
                 }
                 if (++ticks % 10 === 0)
                   send("access", { permissions: project.permissions });
-                if (ticks % 20 === 0)
+                if (!stopped && ticks % 20 === 0)
                   controller.enqueue(encoder.encode(": heartbeat\n\n"));
               } catch (error) {
                 send("failure", {
@@ -159,6 +178,8 @@ async function dispatch(request: Request, context: Context) {
                       : "Соединение прервано.",
                 });
                 stop();
+              } finally {
+                polling = false;
               }
             };
             const unsubscribe = observeDocument(id, documentId, poll),
@@ -180,11 +201,11 @@ async function dispatch(request: Request, context: Context) {
         });
       }
       if (documentId && mutate) {
-        repo.permission(user.id, id);
+        await repo.permission(user.id, id);
         const body = (await readBody(request)) as Record<string, unknown>;
         if (action === "sync")
           return json(
-            repo.snapshot(
+            await repo.snapshot(
               user.id,
               id,
               documentId,
@@ -196,23 +217,30 @@ async function dispatch(request: Request, context: Context) {
             ),
           );
         if (action === "commands")
-          return json(repo.command(user.id, id, documentId, body));
+          return json(await repo.command(user.id, id, documentId, body));
         if (action === "leases") {
           const { blockId, editorId, token } = body;
           if (typeof blockId !== "string" || typeof editorId !== "string")
             throw new CollaborationError(422, "Некорректные данные.");
           if (subaction === "acquire")
             return json(
-              repo.acquire(user.id, id, documentId, blockId, editorId),
+              await repo.acquire(user.id, id, documentId, blockId, editorId),
             );
           if (typeof token !== "string")
             throw new CollaborationError(422, "Некорректные данные.");
           if (subaction === "renew") {
-            repo.renew(user.id, id, documentId, blockId, editorId, token);
+            await repo.renew(user.id, id, documentId, blockId, editorId, token);
             return json({ ok: true });
           }
           if (subaction === "release") {
-            repo.release(user.id, id, documentId, blockId, editorId, token);
+            await repo.release(
+              user.id,
+              id,
+              documentId,
+              blockId,
+              editorId,
+              token,
+            );
             return json({ ok: true });
           }
         }

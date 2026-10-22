@@ -13,11 +13,10 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { openDatabase, type Database } from "./database";
 import path from "node:path";
 import os from "node:os";
 import { publishFlow, type Flow, type Publication } from "@killer-sb/domain";
-
 export type ConnectedBot = {
   id: string;
   name: string;
@@ -63,7 +62,6 @@ export type Job = {
   state: string;
   attempts: number;
 };
-
 export function seal(value: unknown, key: Buffer, aad: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
@@ -96,32 +94,13 @@ export function unseal<T>(value: string, key: Buffer, aad: string): T {
     ]).toString("utf8"),
   ) as T;
 }
-
 export class LocalRepository {
-  readonly db: DatabaseSync;
+  readonly db: Database;
   constructor(
     database: string,
     private key: Buffer,
   ) {
-    this.db = new DatabaseSync(database);
-    this.db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS bots(id TEXT PRIMARY KEY,name TEXT NOT NULL,username TEXT NOT NULL,token TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 0,active_flow TEXT,offset INTEGER NOT NULL DEFAULT 0,cooldown INTEGER NOT NULL DEFAULT 0,activated_at INTEGER NOT NULL DEFAULT 0,last_error TEXT);
-      CREATE TABLE IF NOT EXISTS flows(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,session_id TEXT NOT NULL,bot_id TEXT NOT NULL,flow_id TEXT NOT NULL,node_id TEXT NOT NULL,run_id TEXT NOT NULL,step INTEGER NOT NULL,due INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'pending',attempts INTEGER NOT NULL DEFAULT 0);
-      CREATE INDEX IF NOT EXISTS jobs_due ON jobs(state,due);
-      CREATE TABLE IF NOT EXISTS tickets(id TEXT PRIMARY KEY,payload TEXT NOT NULL,expires INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS updates(bot_id TEXT NOT NULL,update_id INTEGER NOT NULL,PRIMARY KEY(bot_id,update_id));
-      CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,next_at INTEGER NOT NULL);
-      CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);`);
-    this.transaction(() => {
-      const columns = this.db.prepare("PRAGMA table_info(bots)").all();
-      if (!columns.some((column) => column.name === "project_id"))
-        this.db.exec("ALTER TABLE bots ADD COLUMN project_id TEXT");
-      this.db.exec(
-        "CREATE INDEX IF NOT EXISTS bots_project ON bots(project_id)",
-      );
-    });
+    this.db = openDatabase(database);
   }
   encode(value: unknown, aad: string) {
     return seal(value, this.key, aad);
@@ -132,90 +111,79 @@ export class LocalRepository {
   privateLookup(value: string) {
     return createHmac("sha256", this.key).update(value).digest("hex");
   }
-  private transactionDepth = 0;
-  transaction<T>(action: () => T): T {
-    const depth = this.transactionDepth++,
-      savepoint = `flowbot_${depth}`;
-    try {
-      this.db.exec(depth ? `SAVEPOINT ${savepoint}` : "BEGIN IMMEDIATE");
-      const result = action();
-      this.db.exec(depth ? `RELEASE ${savepoint}` : "COMMIT");
-      return result;
-    } catch (error) {
-      if (this.db.isTransaction)
-        this.db.exec(
-          depth ? `ROLLBACK TO ${savepoint}; RELEASE ${savepoint}` : "ROLLBACK",
-        );
-      throw error;
-    } finally {
-      this.transactionDepth--;
-    }
+  async transaction<T>(action: () => Promise<T>): Promise<T> {
+    return await this.db.transaction(action);
   }
-  bot(id: string) {
-    return this.db.prepare("SELECT * FROM bots WHERE id=?").get(id) as
-      | BotRow
-      | undefined;
+  async bot(id: string) {
+    return (await this.db.prepare("SELECT * FROM bots WHERE id=?").get(id)) as
+      BotRow | undefined;
   }
-  bots() {
-    return this.db
+  async bots() {
+    return (await this.db
       .prepare("SELECT * FROM bots ORDER BY name")
-      .all() as BotRow[];
+      .all()) as BotRow[];
   }
-  listBots(projectId?: string): ConnectedBot[] {
+  async listBots(projectId?: string): Promise<ConnectedBot[]> {
     const bots =
       projectId === undefined
-        ? this.bots()
-        : (this.db
+        ? await this.bots()
+        : ((await this.db
             .prepare("SELECT * FROM bots WHERE project_id=? ORDER BY name")
-            .all(projectId) as BotRow[]);
-    return bots.map((bot) => ({
-      id: bot.id,
-      name: bot.name,
-      username: bot.username,
-      active: Boolean(bot.enabled),
-      flowTitle: bot.active_flow
-        ? (this.publication(bot.active_flow)?.flow.title ?? null)
-        : null,
-      lastError: bot.last_error,
-    }));
+            .all(projectId)) as BotRow[]);
+    return await Promise.all(
+      bots.map(async (bot) => ({
+        id: bot.id,
+        name: bot.name,
+        username: bot.username,
+        active: Boolean(bot.enabled),
+        flowTitle: bot.active_flow
+          ? ((await this.publication(bot.active_flow))?.flow.title ?? null)
+          : null,
+        lastError: bot.last_error,
+      })),
+    );
   }
-  saveBot(
+  async saveBot(
     id: string,
     name: string,
     username: string,
     token: string,
     projectId: string | null = null,
   ) {
-    this.db
+    await this.db
       .prepare(
         "INSERT INTO bots(id,name,username,token,project_id) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,username=excluded.username,token=excluded.token,project_id=COALESCE(bots.project_id,excluded.project_id),last_error=NULL",
       )
       .run(id, name, username, seal(token, this.key, `bot:${id}`), projectId);
   }
-  token(id: string) {
-    const bot = this.bot(id);
+  async token(id: string) {
+    const bot = await this.bot(id);
     if (!bot) throw new Error("Бот не найден");
     return unseal<string>(bot.token, this.key, `bot:${id}`);
   }
-  publication(id: string): Publication | null {
-    const row = this.db
+  async publication(id: string): Promise<Publication | null> {
+    const row = (await this.db
       .prepare("SELECT payload FROM flows WHERE id=?")
-      .get(id) as { payload: string } | undefined;
+      .get(id)) as
+      | {
+          payload: string;
+        }
+      | undefined;
     return row ? unseal(row.payload, this.key, `flow:${id}`) : null;
   }
-  activate(id: string, flow: Flow): Publication {
-    const bot = this.bot(id);
+  async activate(id: string, flow: Flow): Promise<Publication> {
+    const bot = await this.bot(id);
     if (!bot) throw new Error("Бот не найден");
     const publication = publishFlow(
       flow,
-      bot.active_flow ? this.publication(bot.active_flow) : null,
+      bot.active_flow ? await this.publication(bot.active_flow) : null,
     );
     const flowId = randomUUID();
-    this.transaction(() => {
-      this.db
+    await this.transaction(async () => {
+      await this.db
         .prepare("INSERT INTO flows VALUES(?,?,?)")
         .run(flowId, id, seal(publication, this.key, `flow:${flowId}`));
-      this.db
+      await this.db
         .prepare(
           "UPDATE bots SET active_flow=?,enabled=1,last_error=NULL,activated_at=? WHERE id=?",
         )
@@ -223,8 +191,8 @@ export class LocalRepository {
     });
     return publication;
   }
-  pause(id: string, error: string | null = null) {
-    this.db
+  async pause(id: string, error: string | null = null) {
+    await this.db
       .prepare("UPDATE bots SET enabled=0,last_error=? WHERE id=?")
       .run(error, id);
   }
@@ -233,22 +201,26 @@ export class LocalRepository {
       .update(`${bot}:${chat}`)
       .digest("hex");
   }
-  session(id: string): Session | null {
-    const row = this.db
+  async session(id: string): Promise<Session | null> {
+    const row = (await this.db
       .prepare("SELECT payload FROM sessions WHERE id=?")
-      .get(id) as { payload: string } | undefined;
+      .get(id)) as
+      | {
+          payload: string;
+        }
+      | undefined;
     return row ? unseal(row.payload, this.key, `session:${id}`) : null;
   }
-  putSession(id: string, bot: string, session: Session) {
-    this.db
+  async putSession(id: string, bot: string, session: Session) {
+    await this.db
       .prepare(
         "INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
       )
       .run(id, bot, seal(session, this.key, `session:${id}`));
   }
-  queue(bot: string, key: string, session: Session, due = Date.now()) {
+  async queue(bot: string, key: string, session: Session, due = Date.now()) {
     if (!session.nodeId) return;
-    this.db
+    await this.db
       .prepare(
         "INSERT OR IGNORE INTO jobs(id,session_id,bot_id,flow_id,node_id,run_id,step,due) VALUES(?,?,?,?,?,?,?,?)",
       )
@@ -263,14 +235,14 @@ export class LocalRepository {
         due,
       );
   }
-  ticket(payload: {
+  async ticket(payload: {
     sessionId: string;
     runId: string;
     nodeId: string;
     handle: string;
   }) {
     const id = randomBytes(12).toString("base64url");
-    this.db
+    await this.db
       .prepare("INSERT INTO tickets VALUES(?,?,?)")
       .run(
         id,
@@ -279,32 +251,44 @@ export class LocalRepository {
       );
     return id;
   }
-  readTicket(id: string): {
+  async readTicket(id: string): Promise<{
     sessionId: string;
     runId: string;
     nodeId: string;
     handle: string;
-  } | null {
-    const row = this.db
+  } | null> {
+    const row = (await this.db
       .prepare("SELECT payload FROM tickets WHERE id=? AND expires>?")
-      .get(id, Date.now()) as { payload: string } | undefined;
+      .get(id, Date.now())) as
+      | {
+          payload: string;
+        }
+      | undefined;
     return row ? unseal(row.payload, this.key, `ticket:${id}`) : null;
   }
-  workerOnline() {
-    const row = this.db
+  async workerOnline() {
+    const row = (await this.db
       .prepare("SELECT value FROM meta WHERE key='worker'")
-      .get() as { value: string } | undefined;
+      .get()) as
+      | {
+          value: string;
+        }
+      | undefined;
     return row ? Number(JSON.parse(row.value).expires) > Date.now() : false;
   }
-  lease(owner: string) {
-    return this.transaction(() => {
-      const row = this.db
+  async lease(owner: string) {
+    return await this.transaction(async () => {
+      const row = (await this.db
         .prepare("SELECT value FROM meta WHERE key='worker'")
-        .get() as { value: string } | undefined;
+        .get()) as
+        | {
+            value: string;
+          }
+        | undefined;
       const current = row ? JSON.parse(row.value) : null;
       if (current && current.owner !== owner && current.expires > Date.now())
         return false;
-      this.db
+      await this.db
         .prepare(
           "INSERT INTO meta VALUES('worker',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
         )
@@ -312,36 +296,46 @@ export class LocalRepository {
       return true;
     });
   }
-  release(owner: string) {
-    const row = this.db
+  async release(owner: string) {
+    const row = (await this.db
       .prepare("SELECT value FROM meta WHERE key='worker'")
-      .get() as { value: string } | undefined;
+      .get()) as
+      | {
+          value: string;
+        }
+      | undefined;
     if (row && JSON.parse(row.value).owner === owner)
-      this.db.prepare("DELETE FROM meta WHERE key='worker'").run();
+      await this.db.prepare("DELETE FROM meta WHERE key='worker'").run();
   }
-  reserve(bot: string, chatKey: string, now: number) {
-    return this.transaction(() => {
+  async reserve(bot: string, chatKey: string, now: number) {
+    return await this.transaction(async () => {
       const keys = [`bot:${bot}`, `chat:${chatKey}`];
       let ready = now;
       for (const key of keys) {
-        const row = this.db
+        const row = (await this.db
           .prepare("SELECT next_at FROM limits WHERE id=?")
-          .get(key) as { next_at: number } | undefined;
+          .get(key)) as
+          | {
+              next_at: number;
+            }
+          | undefined;
         ready = Math.max(ready, row?.next_at ?? 0);
       }
       if (ready > now) return ready;
-      keys.forEach((key, index) =>
-        this.db
-          .prepare(
-            "INSERT INTO limits VALUES(?,?) ON CONFLICT(id) DO UPDATE SET next_at=excluded.next_at",
-          )
-          .run(key, now + (index ? 1100 : 60)),
+      await Promise.all(
+        keys.map(
+          async (key, index) =>
+            await this.db
+              .prepare(
+                "INSERT INTO limits VALUES(?,?) ON CONFLICT(id) DO UPDATE SET next_at=excluded.next_at",
+              )
+              .run(key, now + (index ? 1100 : 60)),
+        ),
       );
       return now;
     });
   }
 }
-
 let repository: LocalRepository | undefined;
 export function getRepository(): LocalRepository {
   if (repository) return repository;
@@ -369,6 +363,11 @@ export function getRepository(): LocalRepository {
   }
   const key = readFileSync(keyPath);
   if (key.length !== 32) throw new Error("Неверный локальный ключ шифрования");
-  repository = new LocalRepository(path.join(dataDir, "flowbot.sqlite"), key);
+  if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL)
+    throw new Error("DATABASE_URL is required in production");
+  repository = new LocalRepository(
+    process.env.DATABASE_URL ?? path.join(dataDir, "flowbot.sqlite"),
+    key,
+  );
   return repository;
 }

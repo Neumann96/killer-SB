@@ -7,25 +7,24 @@ import {
   TelegramError,
   type TelegramUpdate,
 } from "@killer-sb/server/telegram";
-
 const repo = getRepository(),
   owner = randomUUID();
 const leaseDeadline = Date.now() + 15000;
-while (!repo.lease(owner)) {
+while (!(await repo.lease(owner))) {
   if (Date.now() > leaseDeadline)
     throw new Error("Обработчик flowbot уже запущен.");
   await delay(500);
 }
 const engine = new LocalEngine(repo);
-engine.recover();
+await engine.recover();
 let stopped = false;
-const loops = new Set<string>();
+const loops = new Map<string, Promise<void>>();
 async function poll(id: string) {
-  const api = new TelegramClient(repo.token(id));
   try {
-    while (!stopped && repo.bot(id)?.enabled) {
+    const api = new TelegramClient(await repo.token(id));
+    while (!stopped && (await repo.bot(id))?.enabled) {
       try {
-        const bot = repo.bot(id)!;
+        const bot = (await repo.bot(id))!;
         if (bot.cooldown > Date.now()) {
           await delay(500);
           continue;
@@ -40,7 +39,7 @@ async function poll(id: string) {
           20000,
         );
         for (const update of updates) {
-          if (!stopped && repo.bot(id)?.enabled)
+          if (!stopped && (await repo.bot(id))?.enabled)
             await engine.ingest(id, update);
         }
       } catch (error) {
@@ -48,11 +47,11 @@ async function poll(id: string) {
           error instanceof TelegramError &&
           (error.code === 401 || error.code === 409)
         ) {
-          repo.pause(id, error.message);
+          await repo.pause(id, error.message);
           break;
         }
         if (error instanceof TelegramError && error.code === 429)
-          repo.db
+          await repo.db
             .prepare("UPDATE bots SET cooldown=? WHERE id=?")
             .run(Date.now() + Math.max(1, error.retryAfter) * 1000, id);
         await delay(1500);
@@ -62,27 +61,47 @@ async function poll(id: string) {
     loops.delete(id);
   }
 }
-const heartbeat = setInterval(() => {
-  if (!repo.lease(owner)) stopped = true;
+
+let renewing = false;
+const heartbeat = setInterval(async () => {
+  if (renewing) return;
+  renewing = true;
+  try {
+    if (!(await repo.lease(owner))) stopped = true;
+  } catch {
+    stopped = true;
+    process.exitCode = 1;
+  } finally {
+    renewing = false;
+  }
 }, 3000);
 function stop() {
   stopped = true;
-  clearInterval(heartbeat);
-  repo.release(owner);
 }
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 console.log("flowbot: обработчик готов");
-while (!stopped) {
-  for (const bot of repo.bots())
-    if (bot.enabled && !loops.has(bot.id)) {
-      loops.add(bot.id);
-      void poll(bot.id);
+try {
+  while (!stopped) {
+    for (const bot of await repo.bots())
+      if (bot.enabled && !loops.has(bot.id)) {
+        const pending = poll(bot.id).catch(() =>
+          console.error("flowbot: polling failed"),
+        );
+        loops.set(bot.id, pending);
+      }
+    try {
+      if (!(await engine.drainOne())) await delay(150);
+    } catch {
+      console.error("flowbot: ошибка исполнения");
+      await delay(1000);
     }
-  try {
-    if (!(await engine.drainOne())) await delay(150);
-  } catch {
-    console.error("flowbot: ошибка локального исполнения");
-    await delay(1000);
   }
+} finally {
+  stopped = true;
+  await Promise.allSettled(loops.values());
+  clearInterval(heartbeat);
+  while (renewing) await delay(20);
+  await repo.release(owner);
+  await repo.db.close();
 }

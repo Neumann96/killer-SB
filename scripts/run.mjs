@@ -1,6 +1,37 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
+import { existsSync } from "node:fs";
 const root = process.cwd();
+if (existsSync(path.join(root, ".env.local")))
+  process.loadEnvFile(path.join(root, ".env.local"));
+if (process.platform === "win32" && process.env.FLOWBOT_LOCAL_POSTGRES) {
+  const executable = path.join(
+    process.env.ProgramFiles,
+    "PostgreSQL/17/bin/pg_ctl.exe",
+  );
+  const data = process.env.FLOWBOT_LOCAL_POSTGRES;
+  const options = { windowsHide: true, stdio: "ignore", timeout: 25000 };
+  if (spawnSync(executable, ["-D", data, "status"], options).status !== 0) {
+    const started = spawnSync(
+      executable,
+      [
+        "-D",
+        data,
+        "-l",
+        path.join(data, "../postgres.log"),
+        "-o",
+        "-h 127.0.0.1 -p 55433 -c shared_buffers=32MB -c max_connections=40",
+        "-w",
+        "-t",
+        "20",
+        "start",
+      ],
+      options,
+    );
+    if (started.status !== 0)
+      throw new Error("Local PostgreSQL did not start; see postgres.log");
+  }
+}
 const web = spawn(
   process.execPath,
   [

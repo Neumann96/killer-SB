@@ -1,0 +1,50 @@
+#!/bin/bash
+set -euo pipefail
+exec 9>/run/lock/flowbot-deploy.lock
+flock -w 300 9
+if [[ ! ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([a-f0-9]{40})$ ]]; then echo 'Invalid deployment command' >&2; exit 1; fi
+revision=${BASH_REMATCH[1]}
+release=/opt/flowbot/releases/$revision
+if [[ -e "$release" ]]; then echo 'Release already exists; use a new commit' >&2; exit 1; fi
+archive=$(mktemp /opt/flowbot/incoming-XXXXXX.tar.gz)
+trap 'rm -f "$archive"' EXIT
+# A deploy-only key can upload application files and restart these two units only.
+head -c 314572801 > "$archive"
+[[ $(stat -c %s "$archive") -le 314572800 ]]
+python3 - "$archive" <<'PY'
+import sys,tarfile,pathlib,posixpath
+with tarfile.open(sys.argv[1]) as archive:
+ for item in archive.getmembers():
+  path=pathlib.PurePosixPath(item.name)
+  if path.is_absolute() or '..' in path.parts or not path.parts or path.parts[0] not in ('web','dist'): raise SystemExit('Invalid archive path')
+  if not (item.isfile() or item.isdir() or item.issym() or item.islnk()): raise SystemExit('Invalid archive member')
+  if item.issym() or item.islnk():
+   target=posixpath.normpath(posixpath.join(str(path.parent) if item.issym() else '',item.linkname))
+   if target.startswith('/') or target=='..' or target.startswith('../'): raise SystemExit('Invalid archive link')
+PY
+install -d -o flowbot -g flowbot -m 750 "$release"
+chown flowbot:flowbot "$archive"
+runuser -u flowbot -- tar -xzf "$archive" --no-same-owner --no-same-permissions -C "$release"
+[[ -f "$release/web/apps/web/server.js" && -f "$release/dist/worker.mjs" ]]
+printf 'FLOWBOT_RELEASE=%s\n' "$revision" > "$release/release.env"
+previous=$(readlink -f /opt/flowbot/current || true)
+/usr/local/sbin/flowbot-backup
+ln -s "$release" /opt/flowbot/current.next
+mv -Tf /opt/flowbot/current.next /opt/flowbot/current
+systemctl restart flowbot-web flowbot-worker
+for attempt in $(seq 1 40); do
+  if curl -fsS -H 'Host: flowbot.5-129-195-206.sslip.io' http://127.0.0.1:3004/api/health | python3 -c 'import sys,json;d=json.load(sys.stdin);assert d["status"]=="ok" and d["worker"]' 2>/dev/null; then
+    echo "Deployed $revision"
+    exit 0
+  fi
+  sleep 2
+done
+echo 'Health check failed; restoring previous release' >&2
+if [[ -n "$previous" && "$previous" != /opt/flowbot/current && -d "$previous" ]]; then
+  ln -s "$previous" /opt/flowbot/current.rollback
+  mv -Tf /opt/flowbot/current.rollback /opt/flowbot/current
+  systemctl restart flowbot-web flowbot-worker
+else
+  systemctl stop flowbot-web flowbot-worker
+fi
+exit 1

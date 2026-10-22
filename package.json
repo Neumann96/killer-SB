@@ -16,7 +16,9 @@
     "tsx": "4.23.15"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "fake-indexeddb": "6.2.4",
+    "prettier": "3.9.10",
     "typescript": "5.9.3",
     "vitest": "5.0.5"
   }

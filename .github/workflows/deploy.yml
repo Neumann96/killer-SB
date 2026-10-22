@@ -1,0 +1,59 @@
+name: Test and deploy flowbot
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: flowbot-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.9
+        env:
+          POSTGRES_USER: flowbot_test
+          POSTGRES_PASSWORD: ci-isolated-test-password
+          POSTGRES_DB: flowbot_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      FLOWBOT_TEST_DATABASE_URL: postgresql://flowbot_test:ci-isolated-test-password@127.0.0.1:5432/flowbot_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build && node scripts/build-release.mjs
+      - name: Package release
+        run: |
+          mkdir -p work/release
+          cp -a apps/web/.next/standalone work/release/web
+          cp -a dist work/release/dist
+          tar -czf work/release.tar.gz -C work/release web dist
+      - name: Deploy and verify
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/flowbot
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/flowbot ~/.ssh/known_hosts
+          ssh -i ~/.ssh/flowbot -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "deploy $GITHUB_SHA" < work/release.tar.gz

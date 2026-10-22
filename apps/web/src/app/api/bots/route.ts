@@ -14,12 +14,15 @@ export const runtime = "nodejs";
 export async function GET(request: Request) {
   try {
     checkLocal(request);
-    const user = requireAccount(request),
+    const user = await requireAccount(request),
       projectId = new URL(request.url).searchParams.get("projectId") ?? "";
-    getCollaborationRepository().permission(user.id, projectId);
+    await getCollaborationRepository().permission(user.id, projectId);
     const repo = getRepository();
     return Response.json(
-      { bots: repo.listBots(projectId), workerOnline: repo.workerOnline() },
+      {
+        bots: await repo.listBots(projectId),
+        workerOnline: await repo.workerOnline(),
+      },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
@@ -29,27 +32,35 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     checkLocal(request, true);
-    const account = requireAccount(request);
+    const account = await requireAccount(request);
     const body = (await readBody(request)) as {
       token?: unknown;
       projectId?: string;
     };
     const projectId = body.projectId ?? "";
-    getCollaborationRepository().permission(account.id, projectId, "bots");
+    await getCollaborationRepository().permission(
+      account.id,
+      projectId,
+      "bots",
+    );
     if (typeof body.token !== "string" || body.token.length > 200)
       throw new Error("TOKEN");
     const token = body.token.trim();
     const { user, hasWebhook } = await inspectToken(token);
     const repo = getRepository();
-    repo.transaction(() => {
-      getCollaborationRepository().permission(account.id, projectId, "bots");
-      const existing = repo.bot(String(user.id));
+    await repo.transaction(async () => {
+      await getCollaborationRepository().permission(
+        account.id,
+        projectId,
+        "bots",
+      );
+      const existing = await repo.bot(String(user.id));
       if (existing && existing.project_id !== projectId)
         throw new CollaborationError(
           409,
           "Бот уже принадлежит другому проекту.",
         );
-      repo.saveBot(
+      await repo.saveBot(
         String(user.id),
         user.first_name,
         user.username,
@@ -58,9 +69,9 @@ export async function POST(request: Request) {
       );
     });
     return Response.json({
-      bots: repo.listBots(projectId),
+      bots: await repo.listBots(projectId),
       hasWebhook,
-      workerOnline: repo.workerOnline(),
+      workerOnline: await repo.workerOnline(),
     });
   } catch (error) {
     return apiFailure(error);

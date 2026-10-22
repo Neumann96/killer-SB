@@ -4,15 +4,18 @@ import { demoFlow, type DelayUnit } from "@killer-sb/domain";
 import { LocalRepository, seal, unseal } from "./index";
 import { LocalEngine } from "./engine";
 import { inspectToken, TelegramClient, TelegramError } from "./telegram";
-
+import { testDatabase, cleanTestDatabases } from "./test-database";
 const TEST_TOKEN = "123456789:TEST_ONLY_NOT_A_REAL_TOKEN_0000000";
 const open: LocalRepository[] = [];
-function setup(transport?: typeof fetch) {
-  const repo = new LocalRepository(":memory:", randomBytes(32));
+async function setup(transport?: typeof fetch) {
+  const repo = new LocalRepository(await testDatabase(), randomBytes(32));
   open.push(repo);
-  repo.saveBot("42", "Тестовый бот", "flowbot_test", TEST_TOKEN);
-  repo.activate("42", demoFlow);
-  const sent: { method: string; body: any }[] = [];
+  await repo.saveBot("42", "Тестовый бот", "flowbot_test", TEST_TOKEN);
+  await repo.activate("42", demoFlow);
+  const sent: {
+    method: string;
+    body: any;
+  }[] = [];
   const fake: typeof fetch = async (input, init) => {
     sent.push({
       method: String(input).split("/").at(-1)!,
@@ -29,9 +32,10 @@ function setup(transport?: typeof fetch) {
   const key = repo.sessionKey("42", 123);
   return { repo, engine, sent, key, clock: Date.now() + 100000 };
 }
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks();
-  for (const repo of open.splice(0)) repo.db.close();
+  for (const repo of open.splice(0)) await repo.db.close();
+  await cleanTestDatabases();
 });
 const start = (update_id = 1) => ({
   update_id,
@@ -43,18 +47,17 @@ const start = (update_id = 1) => ({
     from: { id: 123, first_name: "Алексей" },
   },
 });
-
 describe("token protection", () => {
-  it("authenticates ciphertext, binds it to a bot and never stores the plaintext token", () => {
+  it("authenticates ciphertext, binds it to a bot and never stores the plaintext token", async () => {
     const key = randomBytes(32),
       value = seal(TEST_TOKEN, key, "bot:42");
     expect(value).not.toContain(TEST_TOKEN);
     expect(unseal(value, key, "bot:42")).toBe(TEST_TOKEN);
     expect(() => unseal(value, key, "bot:43")).toThrow();
     expect(() => unseal(value, randomBytes(32), "bot:42")).toThrow();
-    const { repo } = setup();
-    expect(repo.bot("42")!.token).not.toContain(TEST_TOKEN);
-    expect(JSON.stringify(repo.listBots())).not.toContain(TEST_TOKEN);
+    const { repo } = await setup();
+    expect((await repo.bot("42"))!.token).not.toContain(TEST_TOKEN);
+    expect(JSON.stringify(await repo.listBots())).not.toContain(TEST_TOKEN);
   });
   it("validates a real API-shaped identity and inspects the webhook without switching it", async () => {
     const calls: string[] = [];
@@ -94,36 +97,60 @@ describe("token protection", () => {
     ).rejects.toThrow("недействителен");
   });
 });
-
 describe("durable Telegram path", () => {
   it.each<[DelayUnit, number]>([
-    ["seconds", 2000], ["minutes", 120000], ["hours", 7200000], ["days", 172800000],
-  ])("persists a %s delay and does not continue before it is due", async (unit, milliseconds) => {
-    const { repo, engine, key } = setup();
-    const now = Date.now();
-    vi.spyOn(Date, "now").mockReturnValue(now);
-    const flow = structuredClone(demoFlow);
-    flow.nodes = flow.nodes.filter((node) => ["start", "delay", "tag"].includes(node.id));
-    flow.nodes.find((node) => node.kind === "delay")!.delay = { value: 2, unit };
-    flow.edges = [
-      { id: "start-delay", source: "start", target: "delay", sourceHandle: "next" },
-      { id: "delay-tag", source: "delay", target: "tag", sourceHandle: "next" },
-    ];
-    repo.activate("42", flow);
-    await engine.ingest("42", start());
-    await engine.drainOne(now);
-    await engine.drainOne(now);
-    const job = repo.db.prepare("SELECT due FROM jobs WHERE node_id='tag' AND state='pending'").get();
-    expect(job?.due).toBe(now + milliseconds);
-    const resumed = new LocalEngine(repo);
-    resumed.recover();
-    expect(await resumed.drainOne(now + milliseconds - 1)).toBe(false);
-    expect(repo.session(key)?.tags).toEqual([]);
-    expect(await resumed.drainOne(now + milliseconds)).toBe(true);
-    expect(repo.session(key)?.tags).toEqual([flow.nodes.find((node) => node.id === "tag")!.tag]);
-  });
+    ["seconds", 2000],
+    ["minutes", 120000],
+    ["hours", 7200000],
+    ["days", 172800000],
+  ])(
+    "persists a %s delay and does not continue before it is due",
+    async (unit, milliseconds) => {
+      const { repo, engine, key } = await setup();
+      const now = Date.now();
+      vi.spyOn(Date, "now").mockReturnValue(now);
+      const flow = structuredClone(demoFlow);
+      flow.nodes = flow.nodes.filter((node) =>
+        ["start", "delay", "tag"].includes(node.id),
+      );
+      flow.nodes.find((node) => node.kind === "delay")!.delay = {
+        value: 2,
+        unit,
+      };
+      flow.edges = [
+        {
+          id: "start-delay",
+          source: "start",
+          target: "delay",
+          sourceHandle: "next",
+        },
+        {
+          id: "delay-tag",
+          source: "delay",
+          target: "tag",
+          sourceHandle: "next",
+        },
+      ];
+      await repo.activate("42", flow);
+      await engine.ingest("42", start());
+      await engine.drainOne(now);
+      await engine.drainOne(now);
+      const job = await repo.db
+        .prepare("SELECT due FROM jobs WHERE node_id='tag' AND state='pending'")
+        .get();
+      expect(job?.due).toBe(now + milliseconds);
+      const resumed = new LocalEngine(repo);
+      await resumed.recover();
+      expect(await resumed.drainOne(now + milliseconds - 1)).toBe(false);
+      expect((await repo.session(key))?.tags).toEqual([]);
+      expect(await resumed.drainOne(now + milliseconds)).toBe(true);
+      expect((await repo.session(key))?.tags).toEqual([
+        flow.nodes.find((node) => node.id === "tag")!.tag,
+      ]);
+    },
+  );
   it("deduplicates updates and callbacks, persists delay and respects /stop", async () => {
-    const { repo, engine, sent, key, clock } = setup();
+    const { repo, engine, sent, key, clock } = await setup();
     await engine.ingest("42", start());
     await engine.ingest("42", start());
     await engine.drainOne(clock);
@@ -150,10 +177,12 @@ describe("durable Telegram path", () => {
     expect(sent.filter((call) => call.method === "sendMessage")).toHaveLength(
       2,
     );
-    expect(repo.session(key)?.tags).toEqual([]);
-    const delayed = repo.db
+    expect((await repo.session(key))?.tags).toEqual([]);
+    const delayed = (await repo.db
       .prepare("SELECT due FROM jobs WHERE state='pending'")
-      .get() as { due: number };
+      .get()) as {
+      due: number;
+    };
     expect(delayed.due).toBeGreaterThan(Date.now() + 29 * 60000);
     await engine.ingest("42", {
       ...start(4),
@@ -161,10 +190,12 @@ describe("durable Telegram path", () => {
     });
     await engine.drainOne(clock + 8000);
     await engine.drainOne(clock + 2000000);
-    expect(repo.session(key)?.stopped).toBe(true);
-    expect(repo.session(key)?.tags).toEqual([]);
+    expect((await repo.session(key))?.stopped).toBe(true);
+    expect((await repo.session(key))?.tags).toEqual([]);
     expect(
-      JSON.stringify(repo.db.prepare("SELECT payload FROM sessions").get()),
+      JSON.stringify(
+        await repo.db.prepare("SELECT payload FROM sessions").get(),
+      ),
     ).not.toContain("Алексей");
   });
   it("reschedules a confirmed 429 and keeps unknown sends from being replayed", async () => {
@@ -179,38 +210,44 @@ describe("durable Telegram path", () => {
         ),
       );
     };
-    const a = setup(limited);
+    const a = await setup(limited);
     await a.engine.ingest("42", start());
     await a.engine.drainOne(a.clock);
     await a.engine.drainOne(a.clock + 2000);
     expect(
-      a.repo.db.prepare("SELECT state FROM jobs WHERE node_id='welcome'").get()
-        ?.state,
+      (
+        await a.repo.db
+          .prepare("SELECT state FROM jobs WHERE node_id='welcome'")
+          .get()
+      )?.state,
     ).toBe("pending");
     await a.engine.drainOne(a.clock + 6000);
     expect(calls).toBe(2);
     const broken: typeof fetch = async () => {
       throw new Error("connection lost");
     };
-    const b = setup(broken);
+    const b = await setup(broken);
     await b.engine.ingest("42", start());
     await b.engine.drainOne(b.clock);
     await b.engine.drainOne(b.clock + 2000);
-    b.engine.recover();
+    await b.engine.recover();
     expect(
-      b.repo.db.prepare("SELECT state FROM jobs WHERE node_id='welcome'").get()
-        ?.state,
+      (
+        await b.repo.db
+          .prepare("SELECT state FROM jobs WHERE node_id='welcome'")
+          .get()
+      )?.state,
     ).toBe("unknown");
     expect(await b.engine.drainOne(b.clock + 999999)).toBe(false);
   });
   it("sends a video with caption and keyboard through the matching Telegram method", async () => {
-    const { repo, engine, sent, clock } = setup();
+    const { repo, engine, sent, clock } = await setup();
     const flow = structuredClone(demoFlow);
     flow.nodes[1].attachment = {
       kind: "video",
       url: "https://example.com/lesson.mp4",
     };
-    repo.activate("42", flow);
+    await repo.activate("42", flow);
     await engine.ingest("42", start());
     await engine.drainOne(clock);
     await engine.drainOne(clock + 2000);
@@ -219,13 +256,13 @@ describe("durable Telegram path", () => {
     expect(sent[0].body.caption).toContain("Алексей");
     expect(sent[0].body.reply_markup.inline_keyboard).toHaveLength(2);
   });
-  it("shares per-chat/per-bot budgets and allows only one local worker lease", () => {
-    const { repo, key } = setup();
-    expect(repo.lease("a")).toBe(true);
-    expect(repo.lease("b")).toBe(false);
+  it("shares per-chat/per-bot budgets and allows only one local worker lease", async () => {
+    const { repo, key } = await setup();
+    expect(await repo.lease("a")).toBe(true);
+    expect(await repo.lease("b")).toBe(false);
     const now = Date.now();
-    expect(repo.reserve("42", key, now)).toBe(now);
-    expect(repo.reserve("42", key, now + 60)).toBe(now + 1100);
-    expect(repo.reserve("42", "another-chat", now + 60)).toBe(now + 60);
+    expect(await repo.reserve("42", key, now)).toBe(now);
+    expect(await repo.reserve("42", key, now + 60)).toBe(now + 1100);
+    expect(await repo.reserve("42", "another-chat", now + 60)).toBe(now + 60);
   });
 });

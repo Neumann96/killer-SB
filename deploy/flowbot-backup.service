@@ -1,0 +1,6 @@
+[Unit]
+Description=Back up Flowbot PostgreSQL and encryption key
+After=postgresql@17-flowbot.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/flowbot-backup

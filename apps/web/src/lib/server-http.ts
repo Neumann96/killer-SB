@@ -3,7 +3,6 @@ import {
   CollaborationError,
   getCollaborationRepository,
 } from "@killer-sb/server/collaboration";
-
 export const sessionCookie = "flowbot_session";
 export function cookieToken(request: Request) {
   return (
@@ -15,24 +14,30 @@ export function cookieToken(request: Request) {
       ?.slice(sessionCookie.length + 1) ?? null
   );
 }
-export function requireAccount(request: Request) {
-  const user = getCollaborationRepository().session(cookieToken(request));
+export async function requireAccount(request: Request) {
+  const user = await getCollaborationRepository().session(cookieToken(request));
   if (!user) throw new CollaborationError(401, "Войдите в аккаунт.");
   return user;
 }
-
 export function checkLocal(request: Request, mutation = false) {
   const url = new URL(request.url);
   const host = request.headers.get("host");
+  const configured = process.env.APP_URL ? new URL(process.env.APP_URL) : null;
+  const origin = configured?.origin ?? `${url.protocol}//${host}`;
   if (
     !host ||
-    !["127.0.0.1", "localhost"].includes(url.hostname) ||
-    !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)
+    (configured
+      ? host !== configured.host
+      : !["127.0.0.1", "localhost"].includes(url.hostname) ||
+        !/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host))
   )
     throw new Error("LOCAL_ONLY");
-  // Next may normalize request.url to localhost; the validated Host is the browser-facing origin.
-  if (mutation && request.headers.get("origin") !== `${url.protocol}//${host}`)
+  // Trust configured origin, never client-supplied forwarding headers.
+  if (mutation && request.headers.get("origin") !== origin)
     throw new Error("ORIGIN");
+}
+export function secureCookies(request: Request) {
+  return new URL(process.env.APP_URL ?? request.url).protocol === "https:";
 }
 export async function readBody(request: Request): Promise<unknown> {
   if (!request.headers.get("content-type")?.startsWith("application/json"))
