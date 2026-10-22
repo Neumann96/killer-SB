@@ -5,12 +5,23 @@ flock -w 300 9
 if [[ ! ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([a-f0-9]{40})$ ]]; then echo 'Invalid deployment command' >&2; exit 1; fi
 revision=${BASH_REMATCH[1]}
 release=/opt/flowbot/releases/$revision
-if [[ -e "$release" ]]; then echo 'Release already exists; use a new commit' >&2; exit 1; fi
 archive=$(mktemp /opt/flowbot/incoming-XXXXXX.tar.gz)
 trap 'rm -f "$archive"' EXIT
 # A deploy-only key can upload application files and restart these two units only.
 head -c 314572801 > "$archive"
 [[ $(stat -c %s "$archive") -le 314572800 ]]
+if [[ -e "$release" ]]; then
+  # GitHub can deliver the same push twice. Consume stdin first so SSH finishes
+  # cleanly, then acknowledge the same healthy release without another restart.
+  if [[ $(readlink -f /opt/flowbot/current) == "$release" ]] &&
+     curl -fsS -H 'Host: flowbot.5-129-195-206.sslip.io' http://127.0.0.1:3004/api/health |
+       python3 -c 'import sys,json;d=json.load(sys.stdin);assert d["status"]=="ok" and d["worker"] and d["release"]==sys.argv[1]' "$revision" 2>/dev/null; then
+    echo "Already deployed and healthy: $revision"
+    exit 0
+  fi
+  echo 'Existing release is not the current healthy release; refusing to overwrite' >&2
+  exit 1
+fi
 python3 - "$archive" <<'PY'
 import sys,tarfile,pathlib,posixpath
 with tarfile.open(sys.argv[1]) as archive:
