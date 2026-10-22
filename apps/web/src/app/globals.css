@@ -893,15 +893,19 @@ textarea {
   border-radius: 50%;
   background: #d0d0da;
   margin-left: auto;
+  flex-shrink: 0;
 }
 .flow-card-body {
   padding: 16px 17px 18px;
 }
-.flow-card-body h3 {
-  font-size: 13px;
-  font-weight: 750;
-  letter-spacing: -0.25px;
-  margin: 0 0 10px;
+.flow-card-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
 }
 .flow-card-body p {
   font-size: 12px;

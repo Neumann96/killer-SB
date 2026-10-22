@@ -93,6 +93,7 @@ const FlowCard = memo(function FlowCard({
     (state) => state.remote?.project.permissions.edit ?? true,
   );
   const Icon = kindIcons[block.kind];
+  const title = block.title.trim() || kindLabels[block.kind];
   const addBlock = useEditor((state) => state.addBlock);
   const duplicate = useEditor((state) => state.duplicate);
   const remove = useEditor((state) => state.remove);
@@ -140,14 +141,15 @@ const FlowCard = memo(function FlowCard({
         <Handle type="target" position={Position.Left} id="in" />
       )}
       <header className="flow-card-heading">
-        <span className="block-icon">
+        <span className="block-icon" title={kindLabels[block.kind]}>
           <Icon size={15} strokeWidth={1.8} />
         </span>
-        <span>{kindLabels[block.kind]}</span>
+        <h3 className="flow-card-title" title={title}>
+          {title}
+        </h3>
         <span className="node-dot" />
       </header>
       <div className="flow-card-body">
-        <h3>{block.title}</h3>
         {block.attachment && (
           <span className="node-attachment">
             <Paperclip size={13} />
