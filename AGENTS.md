@@ -32,6 +32,12 @@ The arrow-layer task is complete according to the recorded release verification.
 
 ## Built-in browser stability
 
+## Release cadence
+
+The user explicitly changed the release policy on 2026-10-23: accumulate updates in commits and deploy a batch only when the user asks. Do not deploy each small change. Pushes to main run checks only; the production deploy step requires a manually dispatched workflow. Do not dispatch it without a user request to deploy the batch. Keep local/committed/pushed changes distinct from the deployed production release in PROJECT_CONTEXT.md. Obsolete push-only check runs may cancel one another; production deployments must not cancel one another.
+
+## Built-in browser stability
+
 On 2026-10-23, read-only diagnosis found four main/browser-process crash reports in the Windows desktop app, each immediately following built-in browser tab teardown and a `Tab ... is not part of browser session ...` error. This is a likely app-level trigger; no native dump was available to establish the underlying defect. Avoid explicit `close()` calls on built-in browser QA tabs for now. Reuse tabs; when a tab is needed for continued UI work, preserve it through the documented handoff mechanism. Do not deliberately reproduce the crash. The workaround is not a verified application fix. The private diagnostic summary is `C:/Users/karac/.codex/diagnostics/codex-browser-crashes-2026-10-23.md`; raw app logs stay outside the repository.
 
 ## Product graphics

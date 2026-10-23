@@ -1,4 +1,4 @@
-name: Test and deploy flowbot
+name: Check flowbot and deploy on request
 on:
   push:
     branches: [main]
@@ -6,8 +6,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: flowbot-production
-  cancel-in-progress: false
+  group: flowbot-${{ github.event_name == 'workflow_dispatch' && 'production' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -47,6 +47,7 @@ jobs:
           cp -a dist work/release/dist
           tar -czf work/release.tar.gz -C work/release web dist
       - name: Deploy and verify
+        if: github.event_name == 'workflow_dispatch'
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
