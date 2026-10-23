@@ -30,6 +30,10 @@ The transfer included tracked source, documentation, graphic assets and Git hist
 
 The arrow-layer task is complete according to the recorded release verification. Subsequent UI tasks and their current verification/deployment status are recorded in PROJECT_CONTEXT.md. Dependencies have now been installed in this checkout; the card-elevation QA used only web against an isolated SQLite directory, with no Telegram worker. Its temporary server is stopped. Worker scaling and load tests remain proposals and unfinished work. Update this context after meaningful changes so subsequent chats can continue without rereading the old conversations.
 
+## Built-in browser stability
+
+On 2026-10-23, read-only diagnosis found four main/browser-process crash reports in the Windows desktop app, each immediately following built-in browser tab teardown and a `Tab ... is not part of browser session ...` error. This is a likely app-level trigger; no native dump was available to establish the underlying defect. Avoid explicit `close()` calls on built-in browser QA tabs for now. Reuse tabs; when a tab is needed for continued UI work, preserve it through the documented handoff mechanism. Do not deliberately reproduce the crash. The workaround is not a verified application fix. The private diagnostic summary is `C:/Users/karac/.codex/diagnostics/codex-browser-crashes-2026-10-23.md`; raw app logs stay outside the repository.
+
 ## Product graphics
 
 Keep all product graphic sources, export variants, and generation scripts committed to Git. Preserve both transparent and white brand assets, including inactive favicon/PNG variants, in `apps/web/public/brand/`. Switching the active icon must not delete alternatives. Record the active choice in `PROJECT_CONTEXT.md` and the brand README. Customer uploads remain private application data and must not be committed.
