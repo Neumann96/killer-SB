@@ -28,7 +28,7 @@ Work in this checkout. The old checkout under `C:/Users/karac/Documents/Codex/20
 
 The transfer included tracked source, documentation, graphic assets and Git history. Dependencies, build output, private environment files and runtime data were not copied. Before a future local run, prepare the ignored environment and dependencies and verify the existing database/bot state. Do not start another Telegram poller against the production bot.
 
-The arrow-layer task is complete according to the recorded release verification. Subsequent UI tasks and their current verification/deployment status are recorded in PROJECT_CONTEXT.md. Dependencies have now been installed in this checkout; the card-elevation QA runs only web against an isolated SQLite directory, with no Telegram worker. Worker scaling and load tests remain proposals and unfinished work. Update this context after meaningful changes so subsequent chats can continue without rereading the old conversations.
+The arrow-layer task is complete according to the recorded release verification. Subsequent UI tasks and their current verification/deployment status are recorded in PROJECT_CONTEXT.md. Dependencies have now been installed in this checkout; the card-elevation QA used only web against an isolated SQLite directory, with no Telegram worker. Its temporary server is stopped. Worker scaling and load tests remain proposals and unfinished work. Update this context after meaningful changes so subsequent chats can continue without rereading the old conversations.
 
 ## Product graphics
 
