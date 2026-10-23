@@ -528,6 +528,73 @@ describe("exclusive block leases and shared changes", () => {
   });
 });
 describe("personal persistent history", () => {
+  it("persists inert message code encrypted across reconnect and personal undo/redo, enforcing its size", async () => {
+    const { repo, first, project, doc, a } = await shared();
+    const lease = await repo.acquire(
+      first.user.id,
+      project.id,
+      doc,
+      "welcome",
+      a,
+    );
+    const before = (await repo.snapshot(first.user.id, project.id, doc)).flow;
+    const code = 'lesson = "Алгебра"\n  next_lesson(lesson)\n';
+    const after = structuredClone(before);
+    after.nodes.find((node) => node.id === "welcome")!.code = code;
+    await repo.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, diffFlows(before, after), { welcome: lease.token }),
+    );
+    const reopened = new CollaborationRepository(repo.repository);
+    expect(
+      (await reopened.snapshot(first.user.id, project.id, doc)).flow.nodes.find(
+        (node) => node.id === "welcome",
+      ),
+    ).toMatchObject({
+      code,
+      text: before.nodes.find((node) => node.id === "welcome")!.text,
+    });
+    expect(
+      JSON.stringify(
+        await repo.db.prepare("SELECT payload FROM editor_documents").all(),
+      ),
+    ).not.toContain("next_lesson");
+    await reopened.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, { welcome: lease.token }, "undo"),
+    );
+    expect(
+      (await reopened.snapshot(first.user.id, project.id, doc)).flow,
+    ).toEqual(before);
+    await reopened.command(
+      first.user.id,
+      project.id,
+      doc,
+      command(a, undefined, { welcome: lease.token }, "redo"),
+    );
+    const restored = (await reopened.snapshot(first.user.id, project.id, doc))
+      .flow;
+    expect(restored).toEqual(after);
+    const oversized = structuredClone(restored);
+    oversized.nodes.find((node) => node.id === "welcome")!.code = "x".repeat(
+      32769,
+    );
+    await expect(
+      reopened.command(
+        first.user.id,
+        project.id,
+        doc,
+        command(a, diffFlows(restored, oversized), { welcome: lease.token }),
+      ),
+    ).rejects.toThrow();
+    expect(
+      (await reopened.snapshot(first.user.id, project.id, doc)).flow,
+    ).toEqual(restored);
+  });
   it("persists HTML, URL buttons and colors, undoing the type/color change with its arrow", async () => {
     const { repo, first, second, project, doc, a } = await shared();
     const lease = await repo.acquire(

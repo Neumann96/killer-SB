@@ -57,6 +57,7 @@ export const contentFields = [
   "title",
   "text",
   "textFormat",
+  "code",
   "buttons",
   "attachment",
   "delay",

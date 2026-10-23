@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown,
+  Code2,
   Copy,
   MessageSquare,
   Paperclip,
@@ -25,6 +26,7 @@ import { defaultAccents, IconButton } from "./ui";
 import { kindIcons } from "./flow-canvas";
 import { AttachmentEditor } from "./attachment-editor";
 import { MessageEditor } from "./message-editor";
+import { CodeEditor } from "./code-editor";
 import { ButtonEditor } from "./button-editor";
 import { BlockActions } from "./block-actions";
 
@@ -73,6 +75,7 @@ function MessageSections({
     { name: "message", label: "Сообщение", icon: MessageSquare },
     { name: "attachment", label: "Вложение", icon: Paperclip },
     { name: "buttons", label: "Кнопки", icon: Rows3 },
+    { name: "code", label: "Код", icon: Code2 },
   ] as const;
   type SectionName = (typeof sections)[number]["name"];
   const picker = useRef<HTMLElement>(null);
@@ -80,12 +83,14 @@ function MessageSections({
     message: true,
     attachment: false,
     buttons: false,
+    code: false,
     focus: null as SectionName | null,
   });
   const visible = {
     message: true,
     attachment: requested.attachment || Boolean(block.attachment),
     buttons: requested.buttons || block.buttons.length > 0,
+    code: requested.code || Boolean(block.code),
   };
   useEffect(() => {
     if (!requested.focus) return;
@@ -116,14 +121,30 @@ function MessageSections({
             key={name}
             aria-controls={visible[name] ? `block-section-${name}` : undefined}
             data-added={visible[name]}
-            title={visible[name] ? `Открыть: ${label}` : `Добавить: ${label}`}
-            onClick={() =>
+            aria-pressed={visible[name]}
+            title={
+              name === "attachment" && visible.attachment
+                ? "Отключить вложение"
+                : visible[name]
+                  ? `Открыть: ${label}`
+                  : `Добавить: ${label}`
+            }
+            onClick={() => {
+              if (name === "attachment" && visible.attachment) {
+                update(block.id, { attachment: null });
+                setRequested((current) => ({
+                  ...current,
+                  attachment: false,
+                  focus: null,
+                }));
+                return;
+              }
               setRequested((current) => ({
                 ...current,
                 [name]: true,
                 focus: name,
-              }))
-            }
+              }));
+            }}
           >
             <Icon size={17} />
             <span>{label}</span>
@@ -180,6 +201,11 @@ function MessageSections({
             <Plus size={15} />
             Добавить кнопку
           </button>
+        </Section>
+      )}
+      {visible.code && (
+        <Section title="Код" name="code" icon={<Code2 size={17} />} open>
+          <CodeEditor block={block} />
         </Section>
       )}
     </>

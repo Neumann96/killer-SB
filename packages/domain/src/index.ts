@@ -79,6 +79,7 @@ export const blockSchema = z.object({
   title: z.string().max(100),
   text: z.string().max(32768),
   textFormat: z.enum(["plain", "html"]).optional(),
+  code: z.string().max(32768).optional(),
   attachment: attachmentSchema.nullable().optional(),
   buttons: z
     .array(
@@ -228,12 +229,7 @@ export function createBlock(
     kind,
     position,
     title: kind === "message" ? "Новое сообщение" : kindLabels[kind],
-    text:
-      kind === "start"
-        ? "/start"
-        : kind === "message"
-          ? "Текст вашего сообщения"
-          : "",
+    text: kind === "start" ? "/start" : "",
     buttons: [],
     delayMinutes: 30,
     tag: kind === "action" || kind === "condition" ? "интерес" : "",

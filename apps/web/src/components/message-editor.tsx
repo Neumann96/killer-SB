@@ -127,7 +127,7 @@ export function MessageEditor({ block }: { block: Block }) {
           rows={7}
           maxLength={rawLimit}
           value={block.text}
-          placeholder="Введите текст сообщения"
+          placeholder="Текст вашего сообщения"
           onSelect={rememberSelection}
           onKeyDown={(event) => {
             const action = messageFormatShortcut({

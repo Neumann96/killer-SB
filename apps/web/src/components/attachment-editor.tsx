@@ -1,15 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import {
-  File,
-  Image,
-  Music2,
-  Trash2,
-  Upload,
-  Video,
-  X,
-  Paperclip,
-} from "lucide-react";
+import { File, Image, Music2, Upload, Video, X, Paperclip } from "lucide-react";
 import {
   attachmentSchema,
   mediaMaxBytes,
@@ -335,21 +326,6 @@ export function AttachmentEditor({
           onChange={(event) => change({ kind, url: event.target.value })}
         />
       </details>
-      {block.attachment && (
-        <button
-          type="button"
-          className="text-button media-remove"
-          disabled={!editable}
-          onClick={() => {
-            cancel();
-            setError(null);
-            change(null);
-          }}
-        >
-          <Trash2 size={13} />
-          Убрать вложение
-        </button>
-      )}
     </div>
   );
 }
