@@ -42,7 +42,11 @@ async function dispatch(request: Request, context: Context) {
         result = {
           broadcast: await repo.update(user.id, projectId, id, revision, input),
         };
-      } else if (id && action === "stop" && request.method === "POST")
+      } else if (id && action === "start" && request.method === "POST")
+        result = {
+          broadcast: await repo.start(user.id, projectId, id, body.revision),
+        };
+      else if (id && action === "stop" && request.method === "POST")
         result = {
           broadcast: await repo.stop(user.id, projectId, id, body.revision),
         };

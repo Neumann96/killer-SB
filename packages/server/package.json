@@ -8,7 +8,8 @@
     "./engine": "./src/engine.ts",
     "./collaboration": "./src/collaboration.ts",
     "./media": "./src/media.ts",
-    "./broadcasts": "./src/broadcasts.ts"
+    "./broadcasts": "./src/broadcasts.ts",
+    "./broadcast-delivery": "./src/broadcast-delivery.ts"
   },
   "dependencies": {
     "@killer-sb/domain": "workspace:*",

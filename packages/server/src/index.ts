@@ -50,6 +50,9 @@ export type Session = {
   waiting: boolean;
   tags: string[];
   stopped: boolean;
+  // Campaign executions use their own state; contactKey points to the real subscription.
+  contactKey?: string;
+  broadcastId?: string;
 };
 export type Job = {
   id: string;
@@ -205,8 +208,10 @@ export class LocalRepository {
   }
   async session(id: string): Promise<Session | null> {
     const row = (await this.db
-      .prepare("SELECT payload FROM sessions WHERE id=?")
-      .get(id)) as
+      .prepare(
+        "SELECT payload FROM sessions WHERE id=? UNION ALL SELECT payload FROM broadcast_sessions WHERE id=?",
+      )
+      .get(id, id)) as
       | {
           payload: string;
         }
@@ -216,7 +221,9 @@ export class LocalRepository {
   async putSession(id: string, bot: string, session: Session) {
     await this.db
       .prepare(
-        "INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+        session.contactKey
+          ? "INSERT INTO broadcast_sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"
+          : "INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
       )
       .run(id, bot, seal(session, this.key, `session:${id}`));
   }

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { getRepository } from "@killer-sb/server";
 import { LocalEngine } from "@killer-sb/server/engine";
+import { BroadcastDelivery } from "@killer-sb/server/broadcast-delivery";
 import {
   TelegramClient,
   TelegramError,
@@ -16,6 +17,7 @@ while (!(await repo.lease(owner))) {
   await delay(500);
 }
 const engine = new LocalEngine(repo);
+const broadcasts = new BroadcastDelivery(repo);
 await engine.recover();
 let stopped = false;
 const loops = new Map<string, Promise<void>>();
@@ -81,6 +83,17 @@ function stop() {
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);
 console.log("flowbot: обработчик готов");
+// A bounded pool shares durable per-bot/chat limits. HTTP waits do not block every bot.
+const senders = Array.from({ length: 4 }, async () => {
+  while (!stopped) {
+    try {
+      if (!(await engine.drainOne())) await delay(150);
+    } catch {
+      console.error("flowbot: ошибка исполнения");
+      await delay(1000);
+    }
+  }
+});
 try {
   while (!stopped) {
     for (const bot of await repo.bots())
@@ -91,15 +104,17 @@ try {
         loops.set(bot.id, pending);
       }
     try {
-      if (!(await engine.drainOne())) await delay(150);
+      await broadcasts.tick();
     } catch {
       console.error("flowbot: ошибка исполнения");
       await delay(1000);
     }
+    await delay(250);
   }
 } finally {
   stopped = true;
   await Promise.allSettled(loops.values());
+  await Promise.allSettled(senders);
   clearInterval(heartbeat);
   while (renewing) await delay(20);
   await repo.release(owner);

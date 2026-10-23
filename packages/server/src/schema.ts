@@ -9,6 +9,15 @@ CREATE TABLE IF NOT EXISTS broadcast_sources(broadcast_id TEXT PRIMARY KEY,proje
 CREATE INDEX IF NOT EXISTS broadcast_sources_project ON broadcast_sources(project_id);
 `;
 
+export const broadcastDeliverySchema = `
+CREATE TABLE IF NOT EXISTS broadcast_runs(broadcast_id TEXT PRIMARY KEY,armed_at INTEGER NOT NULL,started_at INTEGER,finished_at INTEGER,fanout_done INTEGER NOT NULL DEFAULT 0,recipient_count INTEGER NOT NULL DEFAULT 0,sent_count INTEGER NOT NULL DEFAULT 0,failed_count INTEGER NOT NULL DEFAULT 0,skipped_count INTEGER NOT NULL DEFAULT 0,unknown_count INTEGER NOT NULL DEFAULT 0,error TEXT);
+CREATE TABLE IF NOT EXISTS broadcast_sessions(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS broadcast_deliveries(broadcast_id TEXT NOT NULL,session_id TEXT NOT NULL,job_id TEXT UNIQUE,bot_id TEXT NOT NULL,state TEXT NOT NULL,PRIMARY KEY(broadcast_id,session_id));
+CREATE INDEX IF NOT EXISTS broadcast_deliveries_pending ON broadcast_deliveries(broadcast_id,state);
+CREATE INDEX IF NOT EXISTS sessions_bot_cursor ON sessions(bot_id,id);
+CREATE INDEX IF NOT EXISTS broadcasts_due ON broadcasts(state,scheduled_at);
+`;
+
 export const mediaSchema = `
 CREATE TABLE IF NOT EXISTS media_assets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,size INTEGER NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS media_assets_project ON media_assets(project_id,state);

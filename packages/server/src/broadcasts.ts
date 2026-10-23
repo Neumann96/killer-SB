@@ -42,7 +42,10 @@ export class BroadcastRepository {
   private get local() {
     return this.collaboration.repository;
   }
-  private decode(row: Row): Broadcast {
+  private async decode(row: Row): Promise<Broadcast> {
+    const run = await this.local.db
+      .prepare("SELECT * FROM broadcast_runs WHERE broadcast_id=?")
+      .get(row.id);
     const payload = this.local.decode<
       Pick<Broadcast, "name" | "text" | "botIds" | "author"> &
         Partial<
@@ -61,7 +64,19 @@ export class BroadcastRepository {
       scheduledAt: row.scheduled_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
-      recipientCount: null,
+      recipientCount: run ? run.recipient_count : null,
+      delivery: run
+        ? {
+            startedAt: run.started_at,
+            finishedAt: run.finished_at,
+            preparing: !run.fanout_done,
+            sent: run.sent_count,
+            failed: run.failed_count,
+            skipped: run.skipped_count,
+            unknown: run.unknown_count,
+            error: run.error,
+          }
+        : null,
     };
   }
   private async row(projectId: string, id: string): Promise<Row> {
@@ -161,7 +176,7 @@ export class BroadcastRepository {
         cursor = { at: row.created_at, id: row.id };
         scanned++;
         consumed++;
-        const broadcast = this.decode(row);
+        const broadcast = await this.decode(row);
         if (!query || broadcast.name.toLocaleLowerCase("ru-RU").includes(query))
           items.push(broadcast);
         if (items.length === limit) break;
@@ -182,6 +197,7 @@ export class BroadcastRepository {
     projectId: string,
     input: unknown,
     previous?: Row,
+    immediate = false,
   ) {
     const result = broadcastInputSchema.safeParse(input);
     if (!result.success)
@@ -201,10 +217,7 @@ export class BroadcastRepository {
             ? "Подпись к вложению — до 1024 символов."
             : "Сообщение — до 4096 символов.",
         );
-      if (
-        data.scheduledAt <= Date.now() &&
-        data.scheduledAt !== previous?.scheduled_at
-      )
+      if (!immediate && data.scheduledAt <= Date.now())
         invalid("Выберите дату в будущем.");
     }
     const bots = new Set(
@@ -232,7 +245,7 @@ export class BroadcastRepository {
         )
         .get(projectId, requestId)) as Row | undefined;
       if (existing) {
-        const item = this.decode(existing);
+        const item = await this.decode(existing);
         if (
           item.source?.documentId !== documentId ||
           item.source.blockId !== blockId ||
@@ -332,6 +345,7 @@ export class BroadcastRepository {
           data.scheduledAt,
           payload,
         );
+      if (data.scheduledAt !== null) await this.arm(id);
       return this.decode(await this.row(projectId, id));
     });
   }
@@ -351,7 +365,12 @@ export class BroadcastRepository {
           409,
           "Эту рассылку уже нельзя редактировать.",
         );
-      const previous = this.decode(row);
+      const previous = await this.decode(row);
+      if (previous.delivery?.startedAt != null)
+        throw new CollaborationError(
+          409,
+          "Отправка уже запускалась. Создайте новую рассылку.",
+        );
       const candidate =
         input && typeof input === "object"
           ? (input as Record<string, unknown>)
@@ -396,6 +415,10 @@ export class BroadcastRepository {
           row.revision,
         );
       if (!result.changes) this.conflict();
+      await this.local.db
+        .prepare("DELETE FROM broadcast_runs WHERE broadcast_id=?")
+        .run(id);
+      if (data.scheduledAt !== null) await this.arm(id);
       return this.decode(await this.row(projectId, id));
     });
   }
@@ -404,16 +427,21 @@ export class BroadcastRepository {
       await this.collaboration.permission(userId, projectId, "publish");
       const row = await this.row(projectId, id);
       this.checkRevision(row, revision);
-      if (row.state !== "draft" && row.state !== "scheduled")
+      if (!["draft", "scheduled", "processing"].includes(row.state))
         throw new CollaborationError(
           409,
-          "Остановить можно черновик или запланированную рассылку.",
+          "Эту рассылку уже нельзя остановить.",
         );
       await this.local.db
         .prepare(
           "UPDATE broadcasts SET state='stopped',scheduled_at=NULL,updated_at=?,revision=revision+1 WHERE project_id=? AND id=? AND revision=?",
         )
         .run(Date.now(), projectId, id, row.revision);
+      await this.local.db
+        .prepare(
+          "UPDATE jobs SET state='cancelled' WHERE state='pending' AND id IN (SELECT job_id FROM broadcast_deliveries WHERE broadcast_id=?)",
+        )
+        .run(id);
       return this.decode(await this.row(projectId, id));
     });
   }
@@ -442,6 +470,59 @@ export class BroadcastRepository {
       row.revision !== revision
     )
       this.conflict();
+  }
+  private async arm(id: string) {
+    // Only explicit scheduling/start in the new sender arms a campaign. Legacy plans stay inert.
+    await this.local.db
+      .prepare("INSERT INTO broadcast_runs(broadcast_id,armed_at) VALUES(?,?)")
+      .run(id, Date.now());
+  }
+  async start(
+    userId: string,
+    projectId: string,
+    id: string,
+    revision: unknown,
+  ) {
+    return this.local.transaction(async () => {
+      await this.collaboration.permission(userId, projectId, "publish");
+      const row = await this.row(projectId, id);
+      this.checkRevision(row, revision);
+      const item = await this.decode(row);
+      if (
+        ["processing", "sent"].includes(row.state) ||
+        item.delivery?.startedAt != null
+      )
+        throw new CollaborationError(
+          409,
+          "Отправка уже запускалась. Создайте новую рассылку.",
+        );
+      const now = Date.now();
+      await this.parse(
+        userId,
+        projectId,
+        {
+          name: item.name,
+          text: item.text,
+          textFormat: item.textFormat,
+          attachment: item.attachment,
+          buttons: item.buttons,
+          botIds: item.botIds,
+          scheduledAt: now,
+        },
+        row,
+        true,
+      );
+      await this.local.db
+        .prepare(
+          "UPDATE broadcasts SET state='scheduled',scheduled_at=?,updated_at=?,revision=revision+1 WHERE id=?",
+        )
+        .run(now, now, id);
+      await this.local.db
+        .prepare("DELETE FROM broadcast_runs WHERE broadcast_id=?")
+        .run(id);
+      await this.arm(id);
+      return this.decode(await this.row(projectId, id));
+    });
   }
   private conflict(): never {
     throw new CollaborationError(

@@ -79,11 +79,21 @@ export class LocalEngine {
         callback.data
       ) {
         const ticket = await this.repo.readTicket(callback.data);
-        const key = this.repo.sessionKey(botId, callback.message.chat.id);
+        const contactKey = this.repo.sessionKey(
+          botId,
+          callback.message.chat.id,
+        );
+        const key = ticket?.sessionId ?? contactKey;
         const session = await this.repo.session(key);
+        const contact =
+          key === contactKey ? session : await this.repo.session(contactKey);
         if (
           !ticket ||
           !session ||
+          !contact ||
+          contact.stopped ||
+          session.chatId !== callback.message.chat.id ||
+          (key !== contactKey && session.contactKey !== contactKey) ||
           session.stopped ||
           !session.waiting ||
           ticket.sessionId !== key ||
@@ -147,6 +157,15 @@ export class LocalEngine {
           .run(job.id);
         return;
       }
+      updated.tags = [...new Set([...current.tags, ...updated.tags])];
+      if (session.contactKey) {
+        const contact = await this.repo.session(session.contactKey);
+        if (contact) {
+          updated.tags = [...new Set([...contact.tags, ...updated.tags])];
+          contact.tags = updated.tags;
+          await this.repo.putSession(session.contactKey, job.bot_id, contact);
+        }
+      }
       await this.repo.putSession(job.session_id, job.bot_id, updated);
       await this.repo.db
         .prepare("UPDATE jobs SET state='done' WHERE id=?")
@@ -161,50 +180,80 @@ export class LocalEngine {
     });
   }
   async drainOne(now = Date.now()): Promise<boolean> {
-    const job = (await this.repo.db
-      .prepare(
-        "SELECT jobs.* FROM jobs JOIN bots ON bots.id=jobs.bot_id WHERE state='pending' AND due<=? AND bots.enabled=1 AND bots.cooldown<=? ORDER BY due LIMIT 1",
-      )
-      .get(now, now)) as Job | undefined;
-    if (!job) return false;
-    const session = await this.repo.session(job.session_id);
-    if (
-      !session ||
-      session.runId !== job.run_id ||
-      session.step !== job.step ||
-      (session.stopped && job.node_id !== "__stop__")
-    ) {
-      await this.repo.db
-        .prepare("UPDATE jobs SET state='cancelled' WHERE id=?")
-        .run(job.id);
-      return true;
-    }
-    const flow = (await this.repo.publication(job.flow_id))?.flow;
-    const node = flow?.nodes.find((n) => n.id === job.node_id);
-    if ((!node && job.node_id !== "__stop__") || session.step > 64) {
-      await this.repo.db
-        .prepare("UPDATE jobs SET state='failed' WHERE id=?")
-        .run(job.id);
-      return true;
-    }
-    const sends = node?.kind === "message" || job.node_id === "__stop__";
-    if (sends) {
-      const available = await this.repo.reserve(
-        job.bot_id,
-        job.session_id,
-        now,
-      );
-      if (available > now) {
+    const prepared = await this.repo.transaction(async () => {
+      const handled = { handled: true as const };
+      const job = (await this.repo.db
+        .prepare(
+          "SELECT jobs.* FROM jobs JOIN bots ON bots.id=jobs.bot_id LEFT JOIN broadcast_deliveries d ON d.job_id=jobs.id WHERE jobs.state='pending' AND due<=? AND bots.enabled=1 AND bots.cooldown<=? ORDER BY CASE WHEN d.job_id IS NULL THEN 0 ELSE 1 END,due,jobs.id LIMIT 1",
+        )
+        .get(now, now)) as Job | undefined;
+      if (!job) return null;
+      const session = await this.repo.session(job.session_id);
+      if (
+        !session ||
+        session.runId !== job.run_id ||
+        session.step !== job.step ||
+        (session.stopped && job.node_id !== "__stop__")
+      ) {
         await this.repo.db
-          .prepare("UPDATE jobs SET due=? WHERE id=?")
-          .run(available, job.id);
-        return true;
+          .prepare("UPDATE jobs SET state='cancelled' WHERE id=?")
+          .run(job.id);
+        return handled;
       }
-    }
-    const claimed = await this.repo.db
-      .prepare("UPDATE jobs SET state='running' WHERE id=? AND state='pending'")
-      .run(job.id);
-    if (!claimed.changes) return true;
+      if (session.contactKey) {
+        const contact = await this.repo.session(session.contactKey);
+        const initial = await this.repo.db
+          .prepare(
+            "SELECT b.state FROM broadcast_deliveries d JOIN broadcasts b ON b.id=d.broadcast_id WHERE d.job_id=?",
+          )
+          .get(job.id);
+        if (
+          !contact ||
+          contact.stopped ||
+          (initial && initial.state !== "processing")
+        ) {
+          await this.repo.db
+            .prepare(
+              "UPDATE jobs SET state='cancelled' WHERE id=? AND state='pending'",
+            )
+            .run(job.id);
+          return handled;
+        }
+        session.tags = contact.tags;
+      }
+      const flow = (await this.repo.publication(job.flow_id))?.flow;
+      const node = flow?.nodes.find((n) => n.id === job.node_id);
+      if ((!node && job.node_id !== "__stop__") || session.step > 64) {
+        await this.repo.db
+          .prepare("UPDATE jobs SET state='failed' WHERE id=?")
+          .run(job.id);
+        return handled;
+      }
+      const sends = node?.kind === "message" || job.node_id === "__stop__";
+      if (sends) {
+        const available = await this.repo.reserve(
+          job.bot_id,
+          session.contactKey ?? job.session_id,
+          now,
+        );
+        if (available > now) {
+          await this.repo.db
+            .prepare("UPDATE jobs SET due=? WHERE id=?")
+            .run(available, job.id);
+          return handled;
+        }
+      }
+      const claimed = await this.repo.db
+        .prepare(
+          "UPDATE jobs SET state='running' WHERE id=? AND state='pending'",
+        )
+        .run(job.id);
+      if (!claimed.changes) return handled;
+      return { handled: false as const, job, session, flow, node, sends };
+    });
+    if (!prepared) return false;
+    if (prepared.handled) return true;
+    const { job, session, flow, node, sends } = prepared;
     try {
       if (sends) {
         const text =
@@ -395,8 +444,18 @@ export class LocalEngine {
       if (apiError.code === 401 || apiError.code === 409)
         await this.repo.pause(job.bot_id, apiError.message);
       if (apiError.code === 403) {
-        session.stopped = true;
-        await this.repo.putSession(job.session_id, job.bot_id, session);
+        await this.repo.transaction(async () => {
+          for (const key of new Set([
+            job.session_id,
+            session.contactKey ?? job.session_id,
+          ])) {
+            const current = await this.repo.session(key);
+            if (current) {
+              current.stopped = true;
+              await this.repo.putSession(key, job.bot_id, current);
+            }
+          }
+        });
       }
     }
     return true;

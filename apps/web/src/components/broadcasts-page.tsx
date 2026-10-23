@@ -13,6 +13,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Send,
   Square,
   Trash2,
   Users,
@@ -73,6 +74,61 @@ function Status({ state }: { state: BroadcastState }) {
     </span>
   );
 }
+function canEdit(item: Broadcast) {
+  return (
+    !["processing", "sent"].includes(item.state) &&
+    item.delivery?.startedAt == null
+  );
+}
+function Delivery({ item }: { item: Broadcast }) {
+  const delivery = item.delivery;
+  if (!delivery)
+    return item.state === "scheduled" ? (
+      <p className="form-error" role="status">
+        Этот план сохранён до подключения отправки. Откройте редактирование и
+        запланируйте заново или отправьте сейчас.
+      </p>
+    ) : null;
+  return (
+    <>
+      {delivery.error && (
+        <p className="form-error" role="status">
+          {delivery.error}
+        </p>
+      )}
+      {delivery.startedAt !== null && (
+        <dl aria-label="Прогресс рассылки" aria-live="polite">
+          <div>
+            <dt>Получателей</dt>
+            <dd>
+              {delivery.preparing
+                ? "Подготавливаем список…"
+                : item.recipientCount?.toLocaleString("ru-RU")}
+            </dd>
+          </div>
+          <div>
+            <dt>Отправлено</dt>
+            <dd>{delivery.sent.toLocaleString("ru-RU")}</dd>
+          </div>
+          <div>
+            <dt>Ошибок</dt>
+            <dd>{delivery.failed.toLocaleString("ru-RU")}</dd>
+          </div>
+          <div>
+            <dt>Пропущено</dt>
+            <dd>{delivery.skipped.toLocaleString("ru-RU")}</dd>
+          </div>
+          {delivery.unknown > 0 && (
+            <div>
+              <dt>Без подтверждения</dt>
+              <dd>{delivery.unknown.toLocaleString("ru-RU")}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </>
+  );
+}
 async function request<T>(
   projectId: string,
   path = "",
@@ -119,9 +175,14 @@ function BroadcastForm({
     setBusy(true);
     setError("");
     try {
-      const scheduledAt = scheduled ? new Date(when).getTime() : null;
+      const immediate =
+        (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
+        "send";
+      const scheduledAt =
+        scheduled && !immediate ? new Date(when).getTime() : null;
       if (
         scheduled &&
+        !immediate &&
         (!Number.isFinite(scheduledAt) || scheduledAt! <= Date.now())
       )
         throw new Error("Выберите дату в будущем.");
@@ -132,11 +193,20 @@ function BroadcastForm({
         scheduledAt,
       };
       if (item) body.revision = item.revision;
-      const result = await request<{ broadcast: Broadcast }>(
+      let result = await request<{ broadcast: Broadcast }>(
         project.id,
         item ? `/${item.id}` : "",
         { method: item ? "PATCH" : "POST", body: JSON.stringify(body) },
       );
+      if (immediate)
+        result = await request<{ broadcast: Broadcast }>(
+          project.id,
+          `/${result.broadcast.id}/start`,
+          {
+            method: "POST",
+            body: JSON.stringify({ revision: result.broadcast.revision }),
+          },
+        );
       onSave(result.broadcast);
     } catch (error) {
       setError(
@@ -240,6 +310,11 @@ function BroadcastForm({
             </p>
           )}
         </div>
+        <p className="field-caption">
+          Получатели — все пользователи выбранных ботов, запустившие их в
+          Flowbot. Отписавшиеся через /stop исключены. Подключение бота не
+          переносит прежнюю базу подписчиков.
+        </p>
         <label className="schedule-toggle">
           <input
             type="checkbox"
@@ -281,13 +356,30 @@ function BroadcastForm({
         >
           Отмена
         </button>
-        <button className="button button-dark" disabled={busy || !name.trim()}>
+        <button
+          className={`button ${scheduled ? "button-dark" : ""}`}
+          type="submit"
+          value="save"
+          disabled={busy || !name.trim()}
+        >
           {busy ? <LoaderCircle size={15} className="spin" /> : null}
-          {scheduled ? "Сохранить план" : "Сохранить черновик"}
+          {scheduled ? "Запланировать отправку" : "Сохранить черновик"}
         </button>
+        {!scheduled && project.permissions.publish && (
+          <button
+            className="button button-dark"
+            type="submit"
+            value="send"
+            disabled={busy || !name.trim() || !selected.length}
+          >
+            <Send size={15} /> Отправить сейчас
+          </button>
+        )}
       </div>
       <p className="field-caption">
-        Сохранение не запускает отправку сообщений.
+        {scheduled
+          ? "Отправка начнётся автоматически в выбранное время."
+          : "Черновик сохраняется без отправки. «Отправить сейчас» запускает рассылку выбранным получателям."}
       </p>
     </form>
   );
@@ -327,6 +419,10 @@ export function BroadcastsPage({
     [deleting, setDeleting] = useState<Broadcast | null>(null);
   const generation = useRef(0),
     params = `?state=${filter}&q=${encodeURIComponent(query)}`;
+  const detailRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    detailRef.current?.scrollTo({ top: 0 });
+  }, [selection?.item?.id, selection?.editing]);
   useEffect(() => {
     if (!selectedId) return;
     const controller = new AbortController();
@@ -338,10 +434,7 @@ export function BroadcastsPage({
       .then(({ broadcast }) =>
         setSelection({
           item: broadcast,
-          editing:
-            editing &&
-            project.permissions.edit &&
-            !["processing", "sent"].includes(broadcast.state),
+          editing: editing && project.permissions.edit && canEdit(broadcast),
         }),
       )
       .catch((error) => {
@@ -397,6 +490,60 @@ export function BroadcastsPage({
       controller.abort();
     };
   }, [project.id, params, query, reload]);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    const timer = setInterval(async () => {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      try {
+        const version = generation.current;
+        const page = await request<BroadcastList>(project.id, params, {
+          signal: controller.signal,
+        });
+        const selected = selectionRef.current;
+        const detail =
+          selected?.item && !selected.editing
+            ? await request<{ broadcast: Broadcast }>(
+                project.id,
+                `/${selected.item.id}`,
+                { signal: controller.signal },
+              )
+            : null;
+        if (controller.signal.aborted || version !== generation.current) return;
+        setData((current) =>
+          current && current.items.length > page.items.length
+            ? {
+                ...page,
+                items: [
+                  ...page.items,
+                  ...current.items.filter(
+                    (item) => !page.items.some((row) => row.id === item.id),
+                  ),
+                ],
+                nextCursor: current.nextCursor,
+              }
+            : page,
+        );
+        if (detail)
+          setSelection((current) =>
+            current?.item?.id === detail.broadcast.id && !current.editing
+              ? { item: detail.broadcast, editing: false }
+              : current,
+          );
+      } catch {
+        /* Preserve the last data on transient network errors. */
+      } finally {
+        pending = false;
+      }
+    }, 3000);
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [project.id, params]);
   useEffect(() => {
     if (!menu) return;
     function close(event: PointerEvent) {
@@ -528,8 +675,8 @@ export function BroadcastsPage({
             ))}
           </div>
           <p className="broadcast-availability">
-            Массовая отправка пока недоступна. Здесь сохраняются черновики и
-            планы рассылок.
+            Отправляйте сообщения пользователям выбранных ботов сразу или по
+            расписанию.
           </p>
           {legacyDraft && project.permissions.edit && (
             <div className="broadcast-legacy-draft">
@@ -604,7 +751,8 @@ export function BroadcastsPage({
                       <span>
                         <span>{row.author}</span>
                         <span>{date(row.scheduledAt ?? row.createdAt)}</span>
-                        {row.recipientCount !== null ? (
+                        {row.recipientCount !== null &&
+                        row.delivery?.startedAt != null ? (
                           <span>
                             <Users size={12} />
                             {row.recipientCount.toLocaleString("ru-RU")}
@@ -648,11 +796,7 @@ export function BroadcastsPage({
                       >
                         <button
                           role="menuitem"
-                          disabled={
-                            !project.permissions.edit ||
-                            row.state === "sent" ||
-                            row.state === "processing"
-                          }
+                          disabled={!project.permissions.edit || !canEdit(row)}
                           onClick={() => {
                             setSelection({ item: row, editing: true });
                             setMenu(null);
@@ -665,7 +809,9 @@ export function BroadcastsPage({
                           role="menuitem"
                           disabled={
                             !project.permissions.publish ||
-                            !["draft", "scheduled"].includes(row.state)
+                            !["draft", "scheduled", "processing"].includes(
+                              row.state,
+                            )
                           }
                           onClick={() => void action(row, "stop")}
                         >
@@ -708,6 +854,7 @@ export function BroadcastsPage({
           )}
         </section>
         <aside
+          ref={detailRef}
           className={`broadcast-detail ${selection ? "is-open" : ""}`}
           aria-label="Сведения о рассылке"
         >
@@ -754,6 +901,7 @@ export function BroadcastsPage({
               <div className="broadcast-detail-body">
                 <h3>{item.name}</h3>
                 <Status state={item.state} />
+                <Delivery item={item} />
                 <dl>
                   {item.source && (
                     <div>
@@ -796,16 +944,15 @@ export function BroadcastsPage({
                 </dl>
                 <h4>Сообщение</h4>
                 <BroadcastMessage message={item} />
-                {project.permissions.edit &&
-                  !["processing", "sent"].includes(item.state) && (
-                    <button
-                      className="button"
-                      onClick={() => setSelection({ item, editing: true })}
-                    >
-                      <Pencil size={15} />
-                      Редактировать
-                    </button>
-                  )}
+                {project.permissions.edit && canEdit(item) && (
+                  <button
+                    className="button"
+                    onClick={() => setSelection({ item, editing: true })}
+                  >
+                    <Pencil size={15} />
+                    Редактировать
+                  </button>
+                )}
               </div>
             </>
           ) : (

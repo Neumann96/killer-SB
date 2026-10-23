@@ -49,6 +49,16 @@ export type Broadcast = BroadcastInput & {
   updatedAt: number;
   author: string;
   recipientCount: number | null;
+  delivery: {
+    startedAt: number | null;
+    finishedAt: number | null;
+    preparing: boolean;
+    sent: number;
+    failed: number;
+    skipped: number;
+    unknown: number;
+    error: string | null;
+  } | null;
 };
 export type BroadcastList = {
   items: Broadcast[];
