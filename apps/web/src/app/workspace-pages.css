@@ -96,8 +96,10 @@
   font-size: 14px;
   line-height: 1.8;
 }
+.bots-page > .page-intro,
 .bots-panel {
   max-width: 780px;
+  margin-inline: auto;
 }
 .bots-page .bot-connections-content {
   padding: 20px;
