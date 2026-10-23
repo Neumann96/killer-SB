@@ -17,6 +17,19 @@ The user explicitly chose an independent solo product. Do not revert to a partne
 
 If the context moves, move it as one canonical document and update this pointer. Do not maintain divergent copies.
 
+## Active workspace
+
+The user moved ongoing work here on 2026-10-23. This directory is the active Flowbot checkout:
+`C:/Users/karac/OneDrive/Документы/ChatGPT/flowbot`.
+
+Both source chats, «Найти нишу для SEO-проекта» and «Продолжить SEO-проект», have been read through their first turns. Their product decisions and implementation history are preserved in `PROJECT_CONTEXT.md`; start with its current overview, then read the remaining context before product work.
+
+Work in this checkout. The old checkout under `C:/Users/karac/Documents/Codex/2026-10-21/new-chat/outputs/killer-SB` is a historical location; its context and chat instructions redirect here. Do not resume product edits there or create a second canonical context.
+
+The transfer included tracked source, documentation, graphic assets and Git history. Dependencies, build output, private environment files and runtime data were not copied. Before a future local run, prepare the ignored environment and dependencies and verify the existing database/bot state. Do not start another Telegram poller against the production bot.
+
+The latest arrow-layer task is complete according to the recorded release verification. Worker scaling and load tests remain proposals and unfinished work; the context transfer does not authorize starting them automatically. Update this context after meaningful changes so subsequent chats can continue without rereading the old conversations.
+
 ## Product graphics
 
 Keep all product graphic sources, export variants, and generation scripts committed to Git. Preserve both transparent and white brand assets, including inactive favicon/PNG variants, in `apps/web/public/brand/`. Switching the active icon must not delete alternatives. Record the active choice in `PROJECT_CONTEXT.md` and the brand README. Customer uploads remain private application data and must not be committed.
