@@ -1,3 +1,9 @@
+export const broadcastSchema = `
+CREATE TABLE IF NOT EXISTS broadcasts(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,scheduled_at INTEGER,payload TEXT NOT NULL,deleted_at INTEGER);
+CREATE INDEX IF NOT EXISTS broadcasts_project_recent ON broadcasts(project_id,created_at,id);
+CREATE INDEX IF NOT EXISTS broadcasts_project_state ON broadcasts(project_id,state,created_at,id);
+`;
+
 export const mediaSchema = `
 CREATE TABLE IF NOT EXISTS media_assets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,size INTEGER NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS media_assets_project ON media_assets(project_id,state);

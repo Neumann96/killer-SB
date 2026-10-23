@@ -7,6 +7,7 @@ import "./collaboration.css";
 import "./readability.css";
 import "./block-editor.css";
 import "./telegram-buttons.css";
+import "./workspace-pages.css";
 
 export const metadata: Metadata = {
   title: "flowbot — конструктор воронок",

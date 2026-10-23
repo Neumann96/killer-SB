@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./simulation": "./src/simulation.ts",
     "./telegram-text": "./src/telegram-text.ts",
-    "./collaboration": "./src/collaboration.ts"
+    "./collaboration": "./src/collaboration.ts",
+    "./broadcasts": "./src/broadcasts.ts"
   },
   "dependencies": {
     "zod": "4.6.7"

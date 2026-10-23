@@ -12,23 +12,36 @@ import type { ConnectedBot } from "@killer-sb/server";
 import { Dialog } from "./ui";
 
 export type BotList = { bots: ConnectedBot[]; workerOnline: boolean };
-export function BotConnections({
-  data,
-  onChange,
-  onClose,
-  onSelect,
-  selectedId,
-  projectId,
-  canManage = true,
-}: {
+type BotConnectionProps = {
   data: BotList;
   onChange: (data: BotList) => void;
-  onClose: () => void;
   onSelect: (id: string) => void;
   selectedId: string | null;
   projectId: string;
   canManage?: boolean;
-}) {
+};
+export function BotConnections(
+  props: BotConnectionProps & { onClose(): void },
+) {
+  return (
+    <Dialog
+      title="Telegram-боты"
+      className="bot-dialog"
+      onClose={props.onClose}
+    >
+      <BotConnectionsContent {...props} onDone={props.onClose} />
+    </Dialog>
+  );
+}
+export function BotConnectionsContent({
+  data,
+  onChange,
+  onDone,
+  onSelect,
+  selectedId,
+  projectId,
+  canManage = true,
+}: BotConnectionProps & { onDone?: () => void }) {
   const [token, setToken] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -82,137 +95,133 @@ export function BotConnections({
     }
   }
   return (
-    <Dialog title="Telegram-боты" className="bot-dialog" onClose={onClose}>
-      <div className="dialog-content">
-        {data.bots.length > 0 && (
-          <div className="connected-bots">
-            {data.bots.map((bot) => (
-              <div
-                className={`connected-bot ${selectedId === bot.id ? "selected" : ""}`}
-                key={bot.id}
+    <div className="dialog-content bot-connections-content">
+      {data.bots.length > 0 && (
+        <div className="connected-bots">
+          {data.bots.map((bot) => (
+            <div
+              className={`connected-bot ${selectedId === bot.id ? "selected" : ""}`}
+              key={bot.id}
+            >
+              <button
+                className="connected-bot-select"
+                onClick={() => onSelect(bot.id)}
               >
-                <button
-                  className="connected-bot-select"
-                  onClick={() => onSelect(bot.id)}
+                <span className="bot-avatar">
+                  <Send size={18} />
+                </span>
+                <span>
+                  <strong>{bot.name}</strong>
+                  <small>@{bot.username}</small>
+                </span>
+                {selectedId === bot.id && <Check size={16} />}
+              </button>
+              <div className="bot-connection-state">
+                <span
+                  className={
+                    bot.active && data.workerOnline ? "bot-online" : ""
+                  }
                 >
-                  <span className="bot-avatar">
-                    <Send size={18} />
-                  </span>
-                  <span>
-                    <strong>{bot.name}</strong>
-                    <small>@{bot.username}</small>
-                  </span>
-                  {selectedId === bot.id && <Check size={16} />}
-                </button>
-                <div className="bot-connection-state">
-                  <span
-                    className={
-                      bot.active && data.workerOnline ? "bot-online" : ""
-                    }
-                  >
-                    <i />
-                    {bot.active
-                      ? data.workerOnline
-                        ? `Работает · ${bot.flowTitle}`
-                        : "Ожидает запуска обработчика"
-                      : "Подключён"}
-                  </span>
-                  {bot.active && canManage && (
-                    <button
-                      disabled={busy}
-                      onClick={() => pause(bot.id)}
-                      title="Остановить воронку"
-                    >
-                      <Square size={11} />
-                      Остановить
-                    </button>
-                  )}
-                </div>
-                {bot.lastError && <p className="form-error">{bot.lastError}</p>}
-              </div>
-            ))}
-          </div>
-        )}
-        {hookNotice && (
-          <p className="connection-note">
-            У бота есть подключение к другому сервису. Оно сохранено. При
-            запуске воронки flowbot предложит переключить получение сообщений.
-          </p>
-        )}
-        {canManage &&
-          (adding ? (
-            <form className="bot-connect-form" onSubmit={connect}>
-              <label htmlFor="bot-token">Токен из BotFather</label>
-              <input
-                id="bot-token"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={token}
-                maxLength={200}
-                onChange={(e) => setToken(e.target.value)}
-                placeholder="123456789:AA…"
-                required
-              />
-              <p>
-                Создайте бота в{" "}
-                <a
-                  href="https://t.me/BotFather"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  BotFather <ExternalLink size={11} />
-                </a>{" "}
-                и вставьте его токен.
-              </p>
-              <div className="dialog-actions">
-                <button
-                  className="button button-dark"
-                  type="submit"
-                  disabled={busy || !token.trim()}
-                >
-                  {busy ? (
-                    <LoaderCircle size={15} className="spin" />
-                  ) : (
-                    <Send size={14} />
-                  )}
-                  {busy ? "Проверяем бота" : "Подключить"}
-                </button>
-                {data.bots.length > 0 && (
+                  <i />
+                  {bot.active
+                    ? data.workerOnline
+                      ? `Работает · ${bot.flowTitle}`
+                      : "Ожидает запуска обработчика"
+                    : "Подключён"}
+                </span>
+                {bot.active && canManage && (
                   <button
-                    className="button"
-                    type="button"
-                    onClick={() => {
-                      setAdding(false);
-                      setToken("");
-                    }}
+                    disabled={busy}
+                    onClick={() => pause(bot.id)}
+                    title="Остановить воронку"
                   >
-                    Отмена
+                    <Square size={11} />
+                    Остановить
                   </button>
                 )}
               </div>
-            </form>
-          ) : (
-            <button className="button" onClick={() => setAdding(true)}>
-              <Plus size={15} />
-              Подключить ещё бота
-            </button>
+              {bot.lastError && <p className="form-error">{bot.lastError}</p>}
+            </div>
           ))}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <p className="connection-footnote">
-          Бот работает, пока flowbot запущен на этом компьютере. Токен хранится
-          зашифрованным на сервере и больше не показывается.
+        </div>
+      )}
+      {hookNotice && (
+        <p className="connection-note">
+          У бота есть подключение к другому сервису. Оно сохранено. При запуске
+          воронки flowbot предложит переключить получение сообщений.
         </p>
+      )}
+      {canManage &&
+        (adding ? (
+          <form className="bot-connect-form" onSubmit={connect}>
+            <label htmlFor="bot-token">Токен из BotFather</label>
+            <input
+              id="bot-token"
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              value={token}
+              maxLength={200}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="123456789:AA…"
+              required
+            />
+            <p>
+              Создайте бота в{" "}
+              <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">
+                BotFather <ExternalLink size={11} />
+              </a>{" "}
+              и вставьте его токен.
+            </p>
+            <div className="dialog-actions">
+              <button
+                className="button button-dark"
+                type="submit"
+                disabled={busy || !token.trim()}
+              >
+                {busy ? (
+                  <LoaderCircle size={15} className="spin" />
+                ) : (
+                  <Send size={14} />
+                )}
+                {busy ? "Проверяем бота" : "Подключить"}
+              </button>
+              {data.bots.length > 0 && (
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => {
+                    setAdding(false);
+                    setToken("");
+                  }}
+                >
+                  Отмена
+                </button>
+              )}
+            </div>
+          </form>
+        ) : (
+          <button className="button" onClick={() => setAdding(true)}>
+            <Plus size={15} />
+            Подключить ещё бота
+          </button>
+        ))}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="connection-footnote">
+        Токен хранится зашифрованным и больше не показывается. Сценарий
+        запускается из конструктора кнопкой «Запустить».
+      </p>
+      {onDone && (
         <div className="dialog-actions">
-          <button className="button button-dark" onClick={onClose}>
+          <button className="button button-dark" onClick={onDone}>
             Готово
           </button>
         </div>
-      </div>
-    </Dialog>
+      )}
+    </div>
   );
 }

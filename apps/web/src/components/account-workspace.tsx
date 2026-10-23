@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, LoaderCircle, LogOut, Plus, Users, X } from "lucide-react";
 import {
   editorPermissions,
@@ -177,7 +177,7 @@ function Members({ project, onClose }: { project: Project; onClose(): void }) {
   );
 }
 
-export function AccountWorkspace() {
+export function AccountWorkspace({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Account | null>(null),
     [configured, setConfigured] = useState(true),
     [projects, setProjects] = useState<Project[]>([]);
@@ -538,7 +538,9 @@ export function AccountWorkspace() {
               .catch(() => {});
             setProjectMenu(true);
           }}
-        />
+        >
+          {children}
+        </FlowbotWorkspace>
       ) : (
         <div className="account-loading">
           {error ? (
