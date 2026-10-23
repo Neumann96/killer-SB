@@ -87,6 +87,9 @@ export class CollaborationClient {
   private base!: Flow;
   private localPreview?: Flow;
   private revision = 0;
+  get documentRevision() {
+    return this.revision;
+  }
   private pending: Pending[] = [];
   private inflight: string | null = null;
   private sending: Promise<void> | null = null;

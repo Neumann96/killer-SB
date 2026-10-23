@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CalendarClock,
   Check,
@@ -27,6 +28,7 @@ import {
 import { useEditor } from "@/lib/editor-store";
 import { Dialog, IconButton } from "./ui";
 import { useWorkspace } from "./workspace-context";
+import { BroadcastMessage } from "./broadcast-message";
 
 const filters: { state: BroadcastState | "all"; label: string }[] = [
   { state: "all", label: "Все" },
@@ -168,16 +170,34 @@ function BroadcastForm({
           />
         </div>
         <div className="field">
-          <label htmlFor="broadcast-text">Текст сообщения</label>
-          <textarea
-            id="broadcast-text"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            maxLength={4096}
-            rows={8}
-            placeholder="Введите сообщение"
-          />
-          <span className="field-caption text-count">{text.length} / 4096</span>
+          {item?.source ? (
+            <>
+              <span className="field-label">Содержимое блока</span>
+              <p className="broadcast-source-caption">
+                «{item.source.blockTitle || "Сообщение"}» ·{" "}
+                {item.source.documentTitle}
+              </p>
+              <BroadcastMessage message={item} />
+              <p className="field-caption">
+                Содержимое сохранено на момент создания рассылки.
+              </p>
+            </>
+          ) : (
+            <>
+              <label htmlFor="broadcast-text">Текст сообщения</label>
+              <textarea
+                id="broadcast-text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={4096}
+                rows={8}
+                placeholder="Введите сообщение"
+              />
+              <span className="field-caption text-count">
+                {text.length} / 4096
+              </span>
+            </>
+          )}
         </div>
         <div className="field">
           <span className="field-label" id="broadcast-bots-label">
@@ -273,7 +293,14 @@ function BroadcastForm({
   );
 }
 
-export function BroadcastsPage() {
+export function BroadcastsPage({
+  selectedId,
+  editing = false,
+}: {
+  selectedId?: string;
+  editing?: boolean;
+}) {
+  const router = useRouter();
   const project = useEditor((s) => s.remote!.project);
   const userId = useEditor((s) => s.remote!.user.id);
   const legacyKey = `flowbot:broadcast-draft:v1:${userId}:${project.id}`;
@@ -300,6 +327,28 @@ export function BroadcastsPage() {
     [deleting, setDeleting] = useState<Broadcast | null>(null);
   const generation = useRef(0),
     params = `?state=${filter}&q=${encodeURIComponent(query)}`;
+  useEffect(() => {
+    if (!selectedId) return;
+    const controller = new AbortController();
+    request<{ broadcast: Broadcast }>(
+      project.id,
+      `/${encodeURIComponent(selectedId)}`,
+      { signal: controller.signal },
+    )
+      .then(({ broadcast }) =>
+        setSelection({
+          item: broadcast,
+          editing:
+            editing &&
+            project.permissions.edit &&
+            !["processing", "sent"].includes(broadcast.state),
+        }),
+      )
+      .catch((error) => {
+        if (!controller.signal.aborted) setError(error.message);
+      });
+    return () => controller.abort();
+  }, [project.id, project.permissions.edit, selectedId, editing]);
   useEffect(() => {
     setLegacyDraft(null);
     try {
@@ -669,7 +718,10 @@ export function BroadcastsPage() {
               legacyDraft={
                 selection.legacy ? (legacyDraft ?? undefined) : undefined
               }
-              onClose={() => setSelection(null)}
+              onClose={() => {
+                setSelection(null);
+                if (selectedId) router.replace("/broadcasts");
+              }}
               onSave={(saved) => {
                 if (selection.legacy) {
                   setLegacyDraft(null);
@@ -682,6 +734,10 @@ export function BroadcastsPage() {
                 setSelection({ item: saved, editing: false });
                 setReload((value) => value + 1);
                 notify("Рассылка сохранена");
+                if (selectedId)
+                  router.replace(
+                    `/broadcasts?broadcast=${encodeURIComponent(saved.id)}`,
+                  );
               }}
             />
           ) : item ? (
@@ -699,6 +755,15 @@ export function BroadcastsPage() {
                 <h3>{item.name}</h3>
                 <Status state={item.state} />
                 <dl>
+                  {item.source && (
+                    <div>
+                      <dt>Из блока</dt>
+                      <dd>
+                        {item.source.blockTitle || "Сообщение"} ·{" "}
+                        {item.source.documentTitle}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Создал</dt>
                     <dd>{item.author}</dd>
@@ -730,9 +795,7 @@ export function BroadcastsPage() {
                   </div>
                 </dl>
                 <h4>Сообщение</h4>
-                <div className="broadcast-message-preview">
-                  {item.text || "Текст ещё не добавлен"}
-                </div>
+                <BroadcastMessage message={item} />
                 {project.permissions.edit &&
                   !["processing", "sent"].includes(item.state) && (
                     <button

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { randomBytes, randomUUID } from "node:crypto";
+import { demoFlow, type Flow } from "@killer-sb/domain";
 import {
   viewerPermissions,
   editorPermissions,
@@ -38,8 +39,241 @@ const input: BroadcastInput = {
   botIds: [],
   scheduledAt: null,
 };
+async function importFlow(
+  collaboration: CollaborationRepository,
+  userId: string,
+  projectId: string,
+  flow: Flow = demoFlow,
+) {
+  await collaboration.importLegacy(userId, projectId, {
+    schemaVersion: 1,
+    flow,
+    publication: null,
+  });
+}
 
 describe("saved broadcasts", () => {
+  it("captures a message's HTML, media, styled URL/transition buttons and immutable encrypted scenario", async () => {
+    const { local, collaboration, owner, project, broadcasts } = await setup();
+    const flow = structuredClone(demoFlow),
+      block = flow.nodes.find((node) => node.id === "welcome")!;
+    block.text =
+      '<b>Важный урок</b> <a href="https://example.test/lesson">Подробнее</a>';
+    block.textFormat = "html";
+    block.attachment = {
+      kind: "image",
+      url: "https://example.test/photo.png",
+      name: "Фото.png",
+    };
+    block.buttons = [
+      block.buttons[0],
+      {
+        id: "url-button",
+        label: "Узнать подробнее",
+        action: "url",
+        url: "https://example.test/course",
+        style: "danger",
+      },
+    ];
+    flow.edges = flow.edges.filter(
+      (edge) =>
+        edge.source !== block.id || edge.sourceHandle === block.buttons[0].id,
+    );
+    await importFlow(collaboration, owner.user.id, project.id, flow);
+    const source = {
+      documentId: flow.id,
+      blockId: block.id,
+      revision: 0,
+      requestId: randomUUID(),
+    };
+    const item = await broadcasts.createFromBlock(
+      owner.user.id,
+      project.id,
+      source,
+    );
+    expect(item).toMatchObject({
+      text: block.text,
+      textFormat: "html",
+      attachment: block.attachment,
+      buttons: block.buttons,
+      state: "draft",
+      source: { blockId: block.id, documentId: flow.id, revision: 0 },
+    });
+    const stored = await local.db
+      .prepare("SELECT payload FROM broadcast_sources WHERE broadcast_id=?")
+      .get(item.id);
+    expect(stored.payload).not.toContain(block.text);
+    expect(
+      local.decode(stored.payload, `broadcast-source:${project.id}:${item.id}`),
+    ).toEqual(flow);
+    expect(
+      (await broadcasts.createFromBlock(owner.user.id, project.id, source)).id,
+    ).toBe(item.id);
+    expect((await broadcasts.list(owner.user.id, project.id)).counts.all).toBe(
+      1,
+    );
+    const edited = await broadcasts.update(
+      owner.user.id,
+      project.id,
+      item.id,
+      item.revision,
+      { ...input, name: "Новое название", text: item.text },
+    );
+    expect(edited).toMatchObject({
+      textFormat: "html",
+      attachment: block.attachment,
+      buttons: block.buttons,
+      source: item.source,
+    });
+    await expect(
+      broadcasts.update(owner.user.id, project.id, item.id, edited.revision, {
+        ...input,
+        text: "Подменённый текст",
+      }),
+    ).rejects.toThrow("Содержимое");
+    const editorId = randomUUID(),
+      lease = await collaboration.acquire(
+        owner.user.id,
+        project.id,
+        flow.id,
+        block.id,
+        editorId,
+      );
+    await collaboration.command(owner.user.id, project.id, flow.id, {
+      operationId: randomUUID(),
+      editorId,
+      kind: "edit",
+      tokens: { [block.id]: lease.token },
+      delta: [
+        {
+          entity: "field",
+          id: block.id,
+          field: "text",
+          before: block.text,
+          after: "Изменённый исходник",
+        },
+      ],
+    });
+    expect(
+      (await broadcasts.get(owner.user.id, project.id, item.id)).text,
+    ).toBe(block.text);
+    const afterSourceEdit = await local.db
+      .prepare("SELECT payload FROM broadcast_sources WHERE broadcast_id=?")
+      .get(item.id);
+    expect(
+      local.decode(
+        afterSourceEdit.payload,
+        `broadcast-source:${project.id}:${item.id}`,
+      ),
+    ).toEqual(flow);
+    expect(await local.db.prepare("SELECT * FROM jobs").all()).toHaveLength(0);
+  });
+  it("rejects other block kinds, stale source revisions and access to another project", async () => {
+    const { collaboration, owner, project, broadcasts } = await setup();
+    await importFlow(collaboration, owner.user.id, project.id);
+    const from = {
+      documentId: demoFlow.id,
+      blockId: "welcome",
+      revision: 0,
+      requestId: randomUUID(),
+    };
+    for (const block of demoFlow.nodes.filter(
+      (block) => block.kind !== "message",
+    ))
+      await expect(
+        broadcasts.createFromBlock(owner.user.id, project.id, {
+          ...from,
+          blockId: block.id,
+        }),
+      ).rejects.toThrow("только из блока");
+    await expect(
+      broadcasts.createFromBlock(owner.user.id, project.id, {
+        ...from,
+        revision: 99,
+      }),
+    ).rejects.toThrow("Блок изменился");
+    const other = await collaboration.register({
+      name: "Другой",
+      email: `${randomUUID()}@example.test`,
+      password: "test-password-only-2026",
+    });
+    await expect(
+      broadcasts.createFromBlock(other.user.id, project.id, from),
+    ).rejects.toThrow("Нет доступа");
+    await collaboration.changeMember(owner.user.id, project.id, {
+      email: other.user.email,
+      permissions: viewerPermissions,
+    });
+    await expect(
+      broadcasts.createFromBlock(other.user.id, project.id, from),
+    ).rejects.toThrow("Недостаточно прав");
+    expect(
+      (await broadcasts.list(owner.user.id, project.id)).items,
+    ).toHaveLength(0);
+  });
+  it("validates owned uploaded media and caption lengths when planning rich messages", async () => {
+    const { local, collaboration, owner, project, broadcasts } = await setup();
+    const mediaId = randomUUID();
+    await local.db
+      .prepare(
+        "INSERT INTO media_assets(id,project_id,size,state,created_at,payload) VALUES(?,?,1,'ready',?,?)",
+      )
+      .run(
+        mediaId,
+        project.id,
+        Date.now(),
+        local.encode(
+          {
+            name: "Картинка.png",
+            mimeType: "image/png",
+            kind: "image",
+            iv: "test-only",
+            tag: "test-only",
+          },
+          `media:${mediaId}:${project.id}`,
+        ),
+      );
+    const attachment = {
+      kind: "image" as const,
+      mediaId,
+      url: `/api/media/${mediaId}`,
+    };
+    const item = await broadcasts.create(owner.user.id, project.id, {
+      ...input,
+      attachment,
+      textFormat: "html",
+      text: "<b>Привет</b>",
+    });
+    expect(item.attachment).toEqual(attachment);
+    const other = await collaboration.createProject(owner.user.id, "Другой");
+    await expect(
+      broadcasts.create(owner.user.id, other.id, { ...input, attachment }),
+    ).rejects.toThrow("Вложение не найдено");
+    await local.saveBot(
+      "test-bot",
+      "Тест",
+      "test_bot",
+      "TEST_ONLY",
+      project.id,
+    );
+    await expect(
+      broadcasts.create(owner.user.id, project.id, {
+        ...input,
+        attachment,
+        text: "я".repeat(1025),
+        botIds: ["test-bot"],
+        scheduledAt: Date.now() + 3600000,
+      }),
+    ).rejects.toThrow("1024");
+    const plan = await broadcasts.create(owner.user.id, project.id, {
+      ...input,
+      attachment,
+      text: "",
+      botIds: ["test-bot"],
+      scheduledAt: Date.now() + 3600000,
+    });
+    expect(plan.state).toBe("scheduled");
+  });
   it("keeps messages encrypted and survives a new repository without creating delivery jobs", async () => {
     const { local, collaboration, owner, project, broadcasts } = await setup();
     const item = await broadcasts.create(owner.user.id, project.id, input);

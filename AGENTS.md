@@ -30,8 +30,6 @@ The transfer included tracked source, documentation, graphic assets and Git hist
 
 The arrow-layer task is complete according to the recorded release verification. Subsequent UI tasks and their current verification/deployment status are recorded in PROJECT_CONTEXT.md. Dependencies have now been installed in this checkout; the card-elevation QA used only web against an isolated SQLite directory, with no Telegram worker. Its temporary server is stopped. The subsequent routes/broadcasts QA uses only web on port 3001 with synthetic data in ignored work/routes-broadcasts-qa; no Telegram worker or real token is used. See PROJECT_CONTEXT.md for the current test and release status. Worker scaling and load tests remain proposals and unfinished work. Update this context after meaningful changes so subsequent chats can continue without rereading the old conversations.
 
-## Built-in browser stability
-
 ## Release cadence
 
 The user explicitly changed the release policy on 2026-10-23: accumulate updates in commits and deploy a batch only when the user asks. Do not deploy each small change. Pushes to main run checks only; the production deploy step requires a manually dispatched workflow. Do not dispatch it without a user request to deploy the batch. Keep local/committed/pushed changes distinct from the deployed production release in PROJECT_CONTEXT.md. Obsolete push-only check runs may cancel one another; production deployments must not cancel one another.

@@ -457,6 +457,109 @@
   padding: 15px;
   margin-bottom: 20px;
 }
+.broadcast-message-media {
+  margin-bottom: 12px;
+}
+.broadcast-message-media img,
+.broadcast-message-media video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.broadcast-message-media audio {
+  width: 100%;
+}
+.broadcast-message-media a,
+.broadcast-message-media > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.broadcast-preview-buttons {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+  white-space: normal;
+}
+.broadcast-preview-buttons > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  border: 1px solid var(--button-stroke, #dcdce5);
+  border-radius: 18px;
+  background: var(--button-fill, #fff);
+  color: var(--button-foreground, #62626f);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.broadcast-preview-buttons svg {
+  flex-shrink: 0;
+}
+.broadcast-source-caption {
+  font-size: 12px;
+  color: #858592;
+  line-height: 1.7;
+  margin: 0 0 12px;
+}
+.block-menu-trigger {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: #a1a1af;
+}
+.block-menu-trigger:not(:disabled):hover,
+.block-menu-trigger[aria-expanded="true"] {
+  background: #f0f0f4;
+  color: #53535f;
+}
+.block-editor-actions .block-menu-trigger {
+  width: 34px;
+  height: 34px;
+}
+.block-actions-menu {
+  position: fixed;
+  z-index: 15000;
+  width: 240px;
+  padding: 6px;
+  border: 1px solid #e2e2e9;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 30px #2626331f;
+}
+.block-actions-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 14px;
+  border-radius: 6px;
+  color: #53535f;
+}
+.block-actions-menu > button svg {
+  color: #9595a6;
+  flex-shrink: 0;
+}
+.block-actions-menu > button:not(:disabled):hover {
+  background: #f4f4f7;
+}
+.block-actions-menu > p {
+  margin: 6px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #b13e57;
+}
 .broadcast-edit-form fieldset {
   border: 0;
   padding: 20px 20px 0;

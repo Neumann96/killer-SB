@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attachmentSchema, blockSchema } from "./index";
 
 export const broadcastStates = [
   "draft",
@@ -12,7 +13,10 @@ export type BroadcastState = (typeof broadcastStates)[number];
 export const broadcastInputSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
-    text: z.string().max(4096),
+    text: z.string().max(32768),
+    textFormat: z.enum(["plain", "html"]).optional(),
+    attachment: attachmentSchema.nullable().optional(),
+    buttons: blockSchema.shape.buttons.optional(),
     botIds: z
       .array(z.string().min(1).max(120))
       .max(100)
@@ -21,7 +25,23 @@ export const broadcastInputSchema = z
   })
   .strict();
 export type BroadcastInput = z.input<typeof broadcastInputSchema>;
+export const broadcastFromBlockSchema = z
+  .object({
+    documentId: z.string().min(1).max(120),
+    blockId: z.string().min(1).max(120),
+    revision: z.number().int().nonnegative(),
+    requestId: z.string().uuid(),
+  })
+  .strict();
+export type BroadcastSource = {
+  documentId: string;
+  blockId: string;
+  documentTitle: string;
+  blockTitle: string;
+  revision: number;
+};
 export type Broadcast = BroadcastInput & {
+  source: BroadcastSource | null;
   id: string;
   revision: number;
   state: BroadcastState;

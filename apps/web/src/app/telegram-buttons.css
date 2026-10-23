@@ -1,4 +1,7 @@
 /* Bot API button styles are semantic; Telegram chooses exact shades per theme. */
+.node-button {
+  border-radius: 18px;
+}
 [data-button-style="success"] {
   --button-fill: #27864c;
   --button-stroke: #207440;

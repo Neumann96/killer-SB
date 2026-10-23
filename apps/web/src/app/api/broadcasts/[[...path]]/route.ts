@@ -31,7 +31,11 @@ async function dispatch(request: Request, context: Context) {
           });
     } else {
       const body = (await readBody(request)) as Record<string, unknown>;
-      if (!id && request.method === "POST")
+      if (id === "from-block" && !action && request.method === "POST")
+        result = {
+          broadcast: await repo.createFromBlock(user.id, projectId, body),
+        };
+      else if (!id && request.method === "POST")
         result = { broadcast: await repo.create(user.id, projectId, body) };
       else if (id && !action && request.method === "PATCH") {
         const { revision, ...input } = body;

@@ -2,11 +2,15 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   broadcastInputSchema,
+  broadcastFromBlockSchema,
   broadcastStates,
   type Broadcast,
   type BroadcastList,
   type BroadcastState,
 } from "@killer-sb/domain/broadcasts";
+import { type Flow } from "@killer-sb/domain";
+import { parseTelegramText } from "@killer-sb/domain/telegram-text";
+import { validateMediaReferences } from "./media";
 import {
   CollaborationError,
   CollaborationRepository,
@@ -39,10 +43,18 @@ export class BroadcastRepository {
     return this.collaboration.repository;
   }
   private decode(row: Row): Broadcast {
+    const payload = this.local.decode<
+      Pick<Broadcast, "name" | "text" | "botIds" | "author"> &
+        Partial<
+          Pick<Broadcast, "textFormat" | "attachment" | "buttons" | "source">
+        >
+    >(row.payload, `broadcast:${row.project_id}:${row.id}`);
     return {
-      ...this.local.decode<
-        Pick<Broadcast, "name" | "text" | "botIds" | "author">
-      >(row.payload, `broadcast:${row.project_id}:${row.id}`),
+      textFormat: "plain",
+      attachment: null,
+      buttons: [],
+      source: null,
+      ...payload,
       id: row.id,
       revision: row.revision,
       state: row.state,
@@ -179,8 +191,16 @@ export class BroadcastRepository {
       await this.collaboration.permission(userId, projectId, "publish");
     if (data.scheduledAt !== null) {
       await this.collaboration.permission(userId, projectId, "publish");
-      if (!data.text.trim() || !data.botIds.length)
-        invalid("Для планирования добавьте текст и выберите бота.");
+      if ((!data.text.trim() && !data.attachment) || !data.botIds.length)
+        invalid("Для планирования добавьте сообщение и выберите бота.");
+      const parsed = parseTelegramText(data.text, data.textFormat);
+      if (parsed.error) invalid(parsed.error);
+      if (parsed.text.length > (data.attachment ? 1024 : 4096))
+        invalid(
+          data.attachment
+            ? "Подпись к вложению — до 1024 символов."
+            : "Сообщение — до 4096 символов.",
+        );
       if (
         data.scheduledAt <= Date.now() &&
         data.scheduledAt !== previous?.scheduled_at
@@ -192,7 +212,99 @@ export class BroadcastRepository {
     );
     if (data.botIds.some((id) => !bots.has(id)))
       invalid("Выбранный бот недоступен в этом проекте.");
+    if (data.attachment?.mediaId)
+      await validateMediaReferences(
+        this.local,
+        { nodes: [{ attachment: data.attachment } as Flow["nodes"][number]] },
+        projectId,
+      );
     return data;
+  }
+  async createFromBlock(userId: string, projectId: string, input: unknown) {
+    const parsed = broadcastFromBlockSchema.safeParse(input);
+    if (!parsed.success) invalid("Не удалось определить исходный блок.");
+    const { documentId, blockId, revision, requestId } = parsed.data;
+    return this.local.transaction(async () => {
+      await this.collaboration.permission(userId, projectId, "edit");
+      const existing = (await this.local.db
+        .prepare(
+          "SELECT * FROM broadcasts WHERE project_id=? AND id=? AND deleted_at IS NULL",
+        )
+        .get(projectId, requestId)) as Row | undefined;
+      if (existing) {
+        const item = this.decode(existing);
+        if (
+          item.source?.documentId !== documentId ||
+          item.source.blockId !== blockId ||
+          item.source.revision !== revision
+        )
+          throw new CollaborationError(409, "Повторите создание рассылки.");
+        return item;
+      }
+      const snapshot = await this.collaboration.snapshot(
+        userId,
+        projectId,
+        documentId,
+      );
+      if (snapshot.revision !== revision)
+        throw new CollaborationError(
+          409,
+          "Блок изменился. Дождитесь синхронизации и повторите.",
+        );
+      const block = snapshot.flow.nodes.find((node) => node.id === blockId);
+      if (!block) throw new CollaborationError(404, "Блок не найден.");
+      if (block.kind !== "message")
+        invalid("Рассылку можно создать только из блока «Сообщение».");
+      const data = await this.parse(userId, projectId, {
+        name: block.title.trim() || "Рассылка из сообщения",
+        text: block.text,
+        textFormat: block.textFormat ?? "plain",
+        attachment: block.attachment ?? null,
+        buttons: block.buttons,
+        botIds: [],
+        scheduledAt: null,
+      });
+      const source = {
+        documentId,
+        blockId,
+        revision,
+        documentTitle: snapshot.flow.title,
+        blockTitle: block.title,
+      };
+      const now = Date.now();
+      await this.local.db
+        .prepare(
+          "INSERT INTO broadcasts(id,project_id,revision,state,created_at,updated_at,scheduled_at,payload,deleted_at) VALUES(?,?,1,'draft',?,?,NULL,?,NULL)",
+        )
+        .run(
+          requestId,
+          projectId,
+          now,
+          now,
+          this.local.encode(
+            {
+              ...data,
+              source,
+              author: (await this.collaboration.account(userId)).name,
+            },
+            `broadcast:${projectId}:${requestId}`,
+          ),
+        );
+      // Preserve the scenario separately: transition button targets must not drift with later edits.
+      await this.local.db
+        .prepare(
+          "INSERT INTO broadcast_sources(broadcast_id,project_id,payload) VALUES(?,?,?)",
+        )
+        .run(
+          requestId,
+          projectId,
+          this.local.encode(
+            snapshot.flow,
+            `broadcast-source:${projectId}:${requestId}`,
+          ),
+        );
+      return this.decode(await this.row(projectId, requestId));
+    });
   }
   async create(userId: string, projectId: string, input: unknown) {
     return this.local.transaction(async () => {
@@ -202,9 +314,7 @@ export class BroadcastRepository {
         now = Date.now();
       const payload = this.local.encode(
         {
-          name: data.name,
-          text: data.text,
-          botIds: data.botIds,
+          ...data,
           author: (await this.collaboration.account(userId)).name,
         },
         `broadcast:${projectId}:${id}`,
@@ -241,9 +351,35 @@ export class BroadcastRepository {
           409,
           "Эту рассылку уже нельзя редактировать.",
         );
-      const data = await this.parse(userId, projectId, input, row);
+      const previous = this.decode(row);
+      const candidate =
+        input && typeof input === "object"
+          ? (input as Record<string, unknown>)
+          : {};
+      const data = await this.parse(
+        userId,
+        projectId,
+        {
+          textFormat: previous.textFormat,
+          attachment: previous.attachment,
+          buttons: previous.buttons,
+          ...candidate,
+        },
+        row,
+      );
+      if (
+        previous.source &&
+        ["text", "textFormat", "attachment", "buttons"].some(
+          (key) =>
+            JSON.stringify(data[key as keyof typeof data] ?? null) !==
+            JSON.stringify(previous[key as keyof Broadcast] ?? null),
+        )
+      )
+        invalid(
+          "Содержимое этой рассылки сохранено из блока. Создайте новую рассылку из изменённого блока.",
+        );
       const payload = this.local.encode(
-        { ...data, author: this.decode(row).author },
+        { ...data, source: previous.source, author: previous.author },
         `broadcast:${projectId}:${id}`,
       );
       const result = await this.local.db

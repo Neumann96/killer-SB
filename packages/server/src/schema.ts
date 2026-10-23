@@ -4,6 +4,11 @@ CREATE INDEX IF NOT EXISTS broadcasts_project_recent ON broadcasts(project_id,cr
 CREATE INDEX IF NOT EXISTS broadcasts_project_state ON broadcasts(project_id,state,created_at,id);
 `;
 
+export const broadcastSourceStorageSchema = `
+CREATE TABLE IF NOT EXISTS broadcast_sources(broadcast_id TEXT PRIMARY KEY,project_id TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS broadcast_sources_project ON broadcast_sources(project_id);
+`;
+
 export const mediaSchema = `
 CREATE TABLE IF NOT EXISTS media_assets(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,size INTEGER NOT NULL,state TEXT NOT NULL,created_at INTEGER NOT NULL,payload TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS media_assets_project ON media_assets(project_id,state);

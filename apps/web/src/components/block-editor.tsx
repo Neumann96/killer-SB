@@ -26,6 +26,7 @@ import { kindIcons } from "./flow-canvas";
 import { AttachmentEditor } from "./attachment-editor";
 import { MessageEditor } from "./message-editor";
 import { ButtonEditor } from "./button-editor";
+import { BlockActions } from "./block-actions";
 
 function Section({
   title,
@@ -336,6 +337,13 @@ export function BlockEditor() {
         </span>
         <span>{kindLabels[block.kind]}</span>
         <div className="block-editor-actions">
+          {block.kind === "message" && (
+            <BlockActions
+              key={block.id}
+              blockId={block.id}
+              title={block.title || "Сообщение"}
+            />
+          )}
           <IconButton
             label="Копировать блок"
             disabled={!remote?.project.permissions.edit}

@@ -55,6 +55,7 @@ import {
 import { canChange, useEditor } from "@/lib/editor-store";
 import { defaultAccents, IconButton } from "./ui";
 import { TelegramText } from "./telegram-text";
+import { BlockActions } from "./block-actions";
 
 export const kindIcons = {
   start: Flag,
@@ -147,7 +148,11 @@ const FlowCard = memo(function FlowCard({
         <h3 className="flow-card-title" title={title}>
           {title}
         </h3>
-        <span className="node-dot" />
+        {block.kind === "message" ? (
+          <BlockActions blockId={block.id} title={title} />
+        ) : (
+          <span className="node-dot" />
+        )}
       </header>
       <div className="flow-card-body">
         {block.attachment && (
