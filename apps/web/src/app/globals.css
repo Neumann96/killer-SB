@@ -750,16 +750,20 @@ textarea {
 .react-flow__node:focus-visible {
   outline: 2px solid var(--rose);
   outline-offset: 5px;
-  border-radius: 12px;
+  border-radius: 19px;
 }
 .flow-card {
   --accent: var(--rose);
   --accent-soft: var(--rose-soft);
+  --card-shadow:
+    0 2px 4px #2020240a,
+    0 12px 28px -6px #20202424,
+    0 28px 48px -20px #20202424;
   width: 274px;
   background: #fff;
-  border: 1px solid #e0e0e8;
-  border-radius: 11px;
-  box-shadow: 0 4px 14px #20202405;
+  border: 1px solid #c9cbd5;
+  border-radius: 18px;
+  box-shadow: var(--card-shadow);
   position: relative;
   cursor: grab;
   transition:
@@ -860,7 +864,7 @@ textarea {
   border-color: var(--accent);
   box-shadow:
     0 0 0 1px var(--accent),
-    0 6px 18px #24242c05;
+    var(--card-shadow);
 }
 .flow-card-heading {
   display: flex;
