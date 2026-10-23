@@ -354,6 +354,10 @@
   border-radius: 5px;
   font-size: 14px;
 }
+.broadcast-row-menu.opens-up {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
 .broadcast-row-menu > button:not(:disabled):hover {
   background: #f4f4f7;
 }

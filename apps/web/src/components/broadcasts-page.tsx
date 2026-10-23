@@ -295,6 +295,7 @@ export function BroadcastsPage() {
     legacy?: boolean;
   } | null>(null);
   const [menu, setMenu] = useState<string | null>(null),
+    [menuAbove, setMenuAbove] = useState(false),
     [busy, setBusy] = useState<string | null>(null),
     [deleting, setDeleting] = useState<Broadcast | null>(null);
   const generation = useRef(0),
@@ -572,13 +573,27 @@ export function BroadcastsPage() {
                       disabled={busy === row.id}
                       aria-expanded={menu === row.id}
                       aria-haspopup="menu"
-                      onClick={() => setMenu(menu === row.id ? null : row.id)}
+                      onClick={(event) => {
+                        const trigger =
+                          event.currentTarget.getBoundingClientRect();
+                        const panel = event.currentTarget
+                          .closest(".broadcast-list-panel")
+                          ?.getBoundingClientRect();
+                        setMenuAbove(
+                          Boolean(
+                            panel &&
+                            panel.bottom - trigger.bottom < 140 &&
+                            trigger.top - panel.top > 140,
+                          ),
+                        );
+                        setMenu(menu === row.id ? null : row.id);
+                      }}
                     >
                       <MoreHorizontal size={19} />
                     </IconButton>
                     {menu === row.id && (
                       <div
-                        className="broadcast-row-menu"
+                        className={`broadcast-row-menu ${menuAbove ? "opens-up" : ""}`}
                         role="menu"
                         aria-label={`Действия: ${row.name}`}
                       >
