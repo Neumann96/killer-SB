@@ -131,18 +131,17 @@ describe("Telegram HTML", () => {
       }),
     ).toBe('"); dangerous(); ("!');
   });
-  it("checks rendered lengths and allows tags beyond the caption/message character limit", () => {
+  it("allows 5000 rendered characters with or without media, independently of Telegram's limits", () => {
     const flow = scenario();
     const node = flow.nodes[1];
     node.textFormat = "html";
-    node.text = `<b>${"x".repeat(4096)}</b>`;
+    node.text = `<b>${"x".repeat(5000)}</b>`;
     expect(validateFlow(flow)).toEqual([]);
     node.attachment = { kind: "image", url: "https://example.com/a.png" };
-    node.text = `<b>${"x".repeat(1024)}</b>`;
     expect(validateFlow(flow)).toEqual([]);
     node.text += "x";
     expect(
-      validateFlow(flow).some((issue) => issue.message.includes("1024")),
+      validateFlow(flow).some((issue) => issue.message.includes("5000")),
     ).toBe(true);
     node.text = "<b></b>";
     node.attachment = null;

@@ -260,11 +260,20 @@ describe("saved broadcasts", () => {
       broadcasts.create(owner.user.id, project.id, {
         ...input,
         attachment,
-        text: "я".repeat(1025),
+        text: "я".repeat(5001),
         botIds: ["test-bot"],
         scheduledAt: Date.now() + 3600000,
       }),
-    ).rejects.toThrow("1024");
+    ).rejects.toThrow("5000");
+    const longPlan = await broadcasts.create(owner.user.id, project.id, {
+      ...input,
+      attachment,
+      text: "я".repeat(5000),
+      botIds: ["test-bot"],
+      scheduledAt: Date.now() + 3600000,
+    });
+    expect(longPlan.text).toHaveLength(5000);
+    expect(longPlan.state).toBe("scheduled");
     const plan = await broadcasts.create(owner.user.id, project.id, {
       ...input,
       attachment,

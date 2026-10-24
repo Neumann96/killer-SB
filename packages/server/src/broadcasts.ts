@@ -8,7 +8,7 @@ import {
   type BroadcastList,
   type BroadcastState,
 } from "@killer-sb/domain/broadcasts";
-import { type Flow } from "@killer-sb/domain";
+import { messageTextLimit, type Flow } from "@killer-sb/domain";
 import { parseTelegramText } from "@killer-sb/domain/telegram-text";
 import { validateMediaReferences } from "./media";
 import {
@@ -211,11 +211,9 @@ export class BroadcastRepository {
         invalid("Для планирования добавьте сообщение и выберите бота.");
       const parsed = parseTelegramText(data.text, data.textFormat);
       if (parsed.error) invalid(parsed.error);
-      if (parsed.text.length > (data.attachment ? 1024 : 4096))
+      if (parsed.text.length > messageTextLimit)
         invalid(
-          data.attachment
-            ? "Подпись к вложению — до 1024 символов."
-            : "Сообщение — до 4096 символов.",
+          `Сообщение — до ${messageTextLimit} символов после форматирования.`,
         );
       if (!immediate && data.scheduledAt <= Date.now())
         invalid("Выберите дату в будущем.");

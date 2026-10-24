@@ -95,6 +95,55 @@ async function drain(engine: LocalEngine, clock: number, steps = 4) {
 }
 
 describe("durable broadcast sender", () => {
+  it.each([false, true])(
+    "records Telegram's rejection of an unsplit 5000-character broadcast (media=%s)",
+    async (media) => {
+      const s = await setup(
+        async () =>
+          new Response(
+            JSON.stringify({
+              ok: false,
+              error_code: 400,
+              description: "Bad Request: message is too long",
+            }),
+          ),
+      );
+      const contact = await s.contact("42", 1);
+      const text = "я".repeat(5000);
+      const campaign = await s.broadcasts.create(s.owner.user.id, s.project, {
+        name: "Длинное сообщение",
+        text,
+        botIds: ["42"],
+        scheduledAt: Date.now() + 1000,
+        ...(media
+          ? {
+              attachment: {
+                kind: "video",
+                url: "https://example.com/lesson.mp4",
+              },
+            }
+          : {}),
+      });
+      await s.delivery.tick(s.clock);
+      await drain(s.engine, s.clock);
+      await s.delivery.tick(s.clock + 10000);
+      expect(s.calls).toHaveLength(1);
+      expect(s.calls[0].method).toBe(media ? "sendVideo" : "sendMessage");
+      expect(s.calls[0].body[media ? "caption" : "text"]).toBe(text);
+      expect(await s.get(campaign.id)).toMatchObject({
+        state: "error",
+        delivery: {
+          failed: 1,
+          sent: 0,
+          error: expect.stringContaining("Не все сообщения отправлены"),
+        },
+      });
+      expect(await s.repo.session(contact.id)).toEqual(contact.session);
+      await s.engine.recover();
+      await drain(s.engine, s.clock + 20000);
+      expect(s.calls).toHaveLength(1);
+    },
+  );
   it("waits for the scheduled time, snapshots only selected project bots and sends once without changing a live funnel", async () => {
     const s = await setup();
     const original = await s.contact("42", 1);

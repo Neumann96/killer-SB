@@ -353,6 +353,69 @@ describe("durable Telegram path", () => {
     expect(sent[0].body.caption).toContain("Алексей");
     expect(sent[0].body.reply_markup.inline_keyboard).toHaveLength(2);
   });
+  it.each([false, true])(
+    "sends 5000 characters without splitting and fails the block on Telegram 400 (media=%s)",
+    async (media) => {
+      const calls: { method: string; body: any }[] = [];
+      const { repo, engine, clock } = await setup(async (url, init) => {
+        calls.push({
+          method: String(url).split("/").at(-1)!,
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(
+          JSON.stringify({
+            ok: false,
+            error_code: 400,
+            description: "Bad Request: message is too long",
+          }),
+        );
+      });
+      const flow = structuredClone(demoFlow);
+      const node = flow.nodes[1];
+      node.text = "я".repeat(5000);
+      node.buttons = [];
+      node.attachment = media
+        ? { kind: "video", url: "https://example.com/lesson.mp4" }
+        : null;
+      const next = createBlock("action", "after-long-message", {
+        x: 600,
+        y: 0,
+      });
+      flow.nodes = [flow.nodes[0], node, next];
+      flow.edges = [
+        flow.edges[0],
+        {
+          id: "after-long",
+          source: node.id,
+          sourceHandle: "next",
+          target: next.id,
+        },
+      ];
+      await repo.activate("42", flow);
+      await engine.ingest("42", start());
+      await engine.drainOne(clock);
+      await engine.drainOne(clock + 2000);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].method).toBe(media ? "sendVideo" : "sendMessage");
+      expect(calls[0].body[media ? "caption" : "text"]).toBe(node.text);
+      expect(
+        (
+          await repo.db
+            .prepare("SELECT state FROM jobs WHERE node_id=?")
+            .get(node.id)
+        )?.state,
+      ).toBe("failed");
+    expect((await repo.bot("42"))?.last_error).toContain("Telegram отклонил запрос");
+      expect(await engine.drainOne(clock + 4000)).toBe(false);
+      expect(
+        (
+          await repo.db
+            .prepare("SELECT COUNT(*) AS n FROM jobs WHERE node_id=?")
+            .get(next.id)
+        )?.n,
+      ).toBe(0);
+    },
+  );
   it("sends mixed URL/callback buttons and HTML, escaping subscriber data", async () => {
     const { repo, engine, sent, key, clock } = await setup();
     const flow = structuredClone(demoFlow),

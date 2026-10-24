@@ -4,6 +4,7 @@ import {
   findStartBlock,
   normalizeStartInput,
   nextBlock,
+  messageTextLimit,
   transitionButtons,
 } from "@killer-sb/domain";
 import {
@@ -460,7 +461,7 @@ export class LocalEngine {
             : renderMessageText(node!.text, node!.textFormat, messageVariables);
         const content = parseTelegramText(text, node?.textFormat);
         if (content.error) throw new TelegramError(400, content.error);
-        if (content.text.length > (node?.attachment ? 1024 : 4096))
+        if (content.text.length > messageTextLimit)
           throw new TelegramError(
             400,
             "Сообщение после подстановки переменных слишком длинное.",

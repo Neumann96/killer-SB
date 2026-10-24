@@ -27,6 +27,7 @@ import {
   type BroadcastState,
 } from "@killer-sb/domain/broadcasts";
 import { useEditor } from "@/lib/editor-store";
+import { messageTextLimit } from "@killer-sb/domain";
 import { Dialog, IconButton } from "./ui";
 import { useWorkspace } from "./workspace-context";
 import { BroadcastMessage } from "./broadcast-message";
@@ -259,12 +260,12 @@ function BroadcastForm({
                 id="broadcast-text"
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                maxLength={4096}
+                maxLength={messageTextLimit}
                 rows={8}
                 placeholder="Введите сообщение"
               />
               <span className="field-caption text-count">
-                {text.length} / 4096
+                {text.length} / {messageTextLimit}
               </span>
             </>
           )}
@@ -455,7 +456,7 @@ export function BroadcastsPage({
       )
         setLegacyDraft({
           name: draft.name.slice(0, 120),
-          text: draft.text.slice(0, 4096),
+          text: draft.text.slice(0, messageTextLimit),
         });
     } catch {
       /* Local drafts are optional; server data remains available. */

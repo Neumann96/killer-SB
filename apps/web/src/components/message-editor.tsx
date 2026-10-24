@@ -12,7 +12,7 @@ import {
   EyeOff,
   Type,
 } from "lucide-react";
-import type { Block } from "@killer-sb/domain";
+import { messageTextLimit, type Block } from "@killer-sb/domain";
 import {
   escapeTelegramHtml,
   isTelegramUrl,
@@ -46,7 +46,7 @@ export function MessageEditor({ block }: { block: Block }) {
   const linkInput = useRef<HTMLInputElement>(null);
   const html = block.textFormat === "html";
   const content = parseTelegramText(block.text, block.textFormat);
-  const limit = block.attachment ? 1024 : 4096;
+  const limit = messageTextLimit;
   const rawLimit = html ? 32768 : limit;
   const error =
     content.error ??

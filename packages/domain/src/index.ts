@@ -72,6 +72,8 @@ export const buttonStyleLabels: Record<ButtonStyle, string> = {
   danger: "Красный",
   primary: "Синий",
 };
+// Flowbot's authoring limit. Telegram independently validates each unsplit send.
+export const messageTextLimit = 5000;
 export const blockSchema = z.object({
   id: z.string().min(1),
   kind: blockKindSchema,
@@ -359,7 +361,7 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
         message: `«${node.title}»: ${content.error}`,
       });
     if (node.kind === "message" && !content.error) {
-      const limit = node.attachment ? 1024 : 4096;
+      const limit = messageTextLimit;
       if (content.text.length > limit)
         issues.push({
           nodeId: node.id,
