@@ -20,6 +20,79 @@ describe("Flowbot Code", () => {
       b: true,
     });
   });
+  it("uses numeric variable values in arithmetic and comparisons regardless of quotes", () => {
+    expect(
+      run(`price = '100.5'
+quantity = '2'
+counter = '2'
+counter += 1
+total = price + quantity
+sum = #{price} + #{quantity}
+smaller = '2' < '10'
+equal = '2' <= 2
+larger = '10' > '2'
+label = 'Заказ ' + quantity
+power = -2^2
+greeting = 'Привет'
+greeting += ', мир!'`),
+    ).toMatchObject({
+      total: 102.5,
+      counter: 3,
+      sum: 102.5,
+      smaller: true,
+      equal: true,
+      larger: true,
+      label: "Заказ 2",
+      power: -4,
+      greeting: "Привет, мир!",
+    });
+  });
+  it("resolves nested Salebot variable names as typed data in code and strings", () => {
+    expect(
+      run(`i = 1
+test1 = 2
+q2 = [10, 20]
+local data = #{q#{test#{i}}}
+total = data[0] + data[1]
+text = 'Ответ: #{q#{test#{i}}}'
+client.имя = 'Аня'
+project.валюта = 'RUB'
+hello = '#{client.имя}: #{total} #{проект.валюта}'
+safe = if(True, 'ok', '#{missing#{missing}}')`),
+    ).toMatchObject({
+      total: 30,
+      text: "Ответ: [10,20]",
+      hello: "Аня: 30 RUB",
+      safe: "ok",
+    });
+    expect(
+      run('text="#{value}"', { value: "#{secret}", secret: "private" }).text,
+    ).toBe("#{secret}");
+    expect(() => run('x="#{v#{i}}"', { i: "constructor" })).not.toThrow();
+    expect(() => run('x="#{#{key}}"', { key: "constructor" })).toThrow(/имя/);
+    expect(() => run('x="#{#{key}}"', { key: "x()" })).toThrow(/имя/);
+    expect(() => run("#{#{key}}=1", { key: "project.counter" })).toThrow(/имя/);
+    expect(validateCode("x=#{q#{i}")).toMatch(/подстановка/);
+    expect(validateCode('x="#{a'.repeat(40))).not.toBeNull();
+  });
+  it("clears variables with empty assignments or empty strings, including explicit scopes", () => {
+    expect(
+      run(
+        `client.old = ''
+project.old = ""
+bare =
+keep = {'empty': ''}
+local temp = ''
+temp = ''
+shown = 'x#{temp}x'`,
+        { old: 1, "project.old": 2, bare: 3, temp: "saved" },
+      ),
+    ).toEqual({
+      temp: "saved",
+      keep: { empty: "" },
+      shown: "xx",
+    });
+  });
   it("runs bounded loops, break, continue and local scopes", () => {
     const vars = run(
       "local tmp=3\nsum=0\nfor(i=0;i<10;i+=1){ if(i==2){continue}\n if(i==5){break}\n sum+=i }\nwhile(sum<20){sum+=tmp}",
@@ -29,6 +102,9 @@ describe("Flowbot Code", () => {
     expect(run("n=0\nwhile(True){ n+=1 }\ndone=True")).toEqual({
       n: 256,
       done: true,
+    });
+    expect(run("sum=0\nfor(#{i}=0; #{i}<3; #{i}+=1){sum+=#{i}}")).toEqual({
+      sum: 3,
     });
   });
   it("handles JSON, indexed writes, multiline expressions and immutable collection functions", () => {

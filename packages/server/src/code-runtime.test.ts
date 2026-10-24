@@ -390,6 +390,39 @@ describe("durable Code worker integration", () => {
       .all();
     expect(rows[0].payload).not.toContain("Из кода");
   });
+  it("replays Salebot syntax with typed nested references without duplicating Telegram sends", async () => {
+    const f = await fixture(`price = '100'
+quantity = '2'
+local i = 1
+cfg1 = {"chat_id": platform_id, "text": "Из кода: #{name}"}
+answer = tg_api('sendMessage', #{cfg#{i}})
+client.total = price + quantity
+client.obsolete = 'remove me'
+client.obsolete = ''
+project.currency = 'RUB'`);
+    await f.drain(2);
+    expect(f.calls).toHaveLength(1);
+    expect(f.calls[0].body).toMatchObject({
+      chat_id: 123,
+      text: "Из кода: Аня",
+    });
+    f.setResponse({
+      ok: false,
+      error_code: 429,
+      parameters: { retry_after: 1 },
+    });
+    await f.drain(1);
+    f.setResponse({ ok: true, result: { message_id: 51 } });
+    await f.drain();
+    expect(
+      f.calls.filter((call) => call.body.text === "Из кода: Аня"),
+    ).toHaveLength(1);
+    expect(f.calls.at(-1)?.body.text).toBe("Аня: 102");
+    const variables = (await f.repo.session(f.key))?.variables;
+    expect(variables?.total).toBe(102);
+    expect(variables).not.toHaveProperty("obsolete");
+    expect(variables).not.toHaveProperty("i");
+  });
   it("marks an interrupted effect unknown and never repeats it on recovery", async () => {
     const f = await fixture('total=tg_send_message(platform_id,"Один раз")');
     await f.drain(1);

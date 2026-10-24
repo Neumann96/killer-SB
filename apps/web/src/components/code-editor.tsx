@@ -68,8 +68,8 @@ export function CodeEditor({ block }: { block: Block }) {
         />
       </div>
       <p className="editor-help" id="message-code-help">
-        Код выполняется перед сообщением. Переменные вставляются как {"#{name}"}
-        .
+        Код выполняется перед сообщением. В расчётах пишите имя переменной, в
+        тексте — {"#{name}"}.
       </p>
       {error && (
         <p className="editor-help" role="status">
@@ -80,9 +80,24 @@ export function CodeEditor({ block }: { block: Block }) {
         <summary>Функции и примеры</summary>
         <pre>
           {
-            'total = round(1500 * 0.9, 2)\nif (total > 1000) {\n  discount = "10%"\n}\n\n/* В сообщении: #{name}, к оплате #{total} */'
+            'price = 1500\nquantity = 2\ntotal = price * quantity\nstatus = if(total >= 3000, "Скидка 10%", "Без скидки")\nif (total >= 3000) {\n  total = round(total * 0.9, 2)\n}\n\n/* В сообщении: #{name}, к оплате #{total} */'
           }
         </pre>
+        <p>
+          Строки — в одинарных или двойных кавычках. Комментарии —{" "}
+          <code>{"/* комментарий */"}</code>. Новая строка разделяет команды;
+          аргументы функций, массивы и словари можно переносить. Условия:{" "}
+          <code>{"if (условие) { … } else { … }"}</code> или{" "}
+          <code>if(условие, да, нет)</code>.
+        </p>
+        <p>
+          <code>client.name</code> — переменная клиента,{" "}
+          <code>project.currency</code> — общая переменная проекта. Удаление:{" "}
+          <code>{'variable = ""'}</code>. Вложенные имена:{" "}
+          <code>{"#{q#{i}}"}</code>. Для объединения текста используйте{" "}
+          <code>concat(...)</code>; числовые строки в расчётах становятся
+          числами.
+        </p>
         <p>
           Переменные сохраняются для следующего блока. Часовой пояс: UTC;
           задайте timezone = &quot;Europe/Berlin&quot; или другой IANA-пояс.

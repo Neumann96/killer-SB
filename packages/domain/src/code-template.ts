@@ -2,36 +2,13 @@ import {
   CodeError,
   codeString,
   evaluateCodeExpression,
+  readCodeMarker,
   type CodeOptions,
   type CodeVariables,
   type CodeValue,
 } from "./code";
 import { createCodeFunctions } from "./code-functions";
-export function readCodeMarker(
-  source: string,
-  start: number,
-): { body: string; end: number } {
-  let depth = 1,
-    quote = "",
-    escaped = false;
-  for (let i = start + 2; i < source.length; i++) {
-    const c = source[i];
-    if (quote) {
-      if (escaped) escaped = false;
-      else if (c === "\\") escaped = true;
-      else if (c === quote) quote = "";
-      continue;
-    }
-    if (c === "'" || c === '"') {
-      quote = c;
-      continue;
-    }
-    if (c === "{") depth++;
-    if (c === "}" && --depth === 0)
-      return { body: source.slice(start + 2, i), end: i + 1 };
-  }
-  throw new CodeError("Не закрыта подстановка #{...}");
-}
+export { readCodeMarker } from "./code";
 const readMarker = readCodeMarker;
 // Nested names are resolved as identifiers; expression arguments remain data.
 export function renderCodeTemplate(

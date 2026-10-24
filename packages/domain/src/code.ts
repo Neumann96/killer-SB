@@ -11,9 +11,35 @@ export class CodeError extends Error {
     super(`Код, строка ${line}: ${message}`);
   }
 }
+export function readCodeMarker(
+  source: string,
+  start: number,
+): { body: string; end: number } {
+  let depth = 1,
+    quote = "",
+    escaped = false;
+  for (let i = start + 2; i < source.length; i++) {
+    const c = source[i];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (c === "\\") escaped = true;
+      else if (c === quote) quote = "";
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+      continue;
+    }
+    if (c === "{" && ++depth > 24)
+      throw new CodeError("Слишком глубокая подстановка");
+    if (c === "}" && --depth === 0)
+      return { body: source.slice(start + 2, i), end: i + 1 };
+  }
+  throw new CodeError("Не закрыта подстановка #{...}");
+}
 type Token = {
   value: string;
-  kind: "word" | "number" | "string" | "symbol";
+  kind: "word" | "number" | "string" | "reference" | "symbol";
   line: number;
 };
 type Expr = {
@@ -34,6 +60,62 @@ type Stmt = {
   after?: Stmt;
   local?: boolean;
 };
+function variableName(name: string, line: number): string {
+  const normalized = name
+    .replace(/^(?:client|клиент)\./, "")
+    .replace(/^проект\./, "project.");
+  const key = normalized.replace(/^project\./, "");
+  try {
+    safeCodeVariableName(key);
+  } catch {
+    throw new CodeError("Недопустимое имя переменной в #{...}", line);
+  }
+  return normalized;
+}
+// A marker produces a typed variable reference, never executable source text.
+function reference(body: string, line: number, depth = 0): Expr {
+  if (depth > 24) throw new CodeError("Слишком глубокая подстановка", line);
+  const parts: Expr[] = [];
+  let text = "",
+    shape = "";
+  for (let i = 0; i < body.length;) {
+    if (body.startsWith("#{", i)) {
+      if (text) parts.push({ type: "literal", value: text, parts: [], line });
+      text = "";
+      const marker = readCodeMarker(body, i);
+      parts.push(reference(marker.body, line, depth + 1));
+      shape += "x";
+      i = marker.end;
+    } else {
+      text += body[i];
+      shape += body[i++];
+    }
+  }
+  variableName(shape, line);
+  if (text) parts.push({ type: "literal", value: text, parts: [], line });
+  return { type: "reference", parts, line };
+}
+function stringExpression(value: string, line: number): Expr {
+  const parts: Expr[] = [];
+  let cursor = 0;
+  for (
+    let start = value.indexOf("#{");
+    start >= 0;
+    start = value.indexOf("#{", cursor)
+  ) {
+    parts.push({
+      type: "literal",
+      value: value.slice(cursor, start),
+      parts: [],
+      line,
+    });
+    const marker = readCodeMarker(value, start);
+    parts.push(reference(marker.body, line));
+    cursor = marker.end;
+  }
+  parts.push({ type: "literal", value: value.slice(cursor), parts: [], line });
+  return { type: "string", value, parts, line };
+}
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);
 function calendarValue(
   value: CodeValue,
@@ -202,22 +284,9 @@ function tokenize(source: string): Token[] {
       continue;
     }
     if (source.startsWith("#{", i)) {
-      const end = source.indexOf("}", i + 2);
-      const name = source.slice(i + 2, end);
-      if (
-        end < 0 ||
-        !/^(?:(?:project|проект|client|клиент)\.)?[\p{L}_][\p{L}\p{N}_]*$/u.test(
-          name,
-        )
-      )
-        throw new CodeError("В Коде #{...} содержит имя переменной", line);
-      push(
-        name
-          .replace(/^(?:client|клиент)\./, "")
-          .replace(/^проект\./, "project."),
-        "word",
-      );
-      i = end + 1;
+      const marker = readCodeMarker(source, i);
+      push(marker.body, "reference");
+      i = marker.end;
       continue;
     }
     const number = source
@@ -279,7 +348,10 @@ class Parser {
     return this.tokens[this.i];
   }
   at(s: string) {
-    return this.peek().value === s && this.peek().kind !== "string";
+    return (
+      this.peek().value === s &&
+      !["string", "reference"].includes(this.peek().kind)
+    );
   }
   take() {
     return this.tokens[this.i++];
@@ -306,8 +378,8 @@ class Parser {
     let e: Expr;
     if (token.kind === "number")
       e = { type: "literal", value: Number(token.value), parts: [], line };
-    else if (token.kind === "string")
-      e = { type: "string", value: token.value, parts: [], line };
+    else if (token.kind === "string") e = stringExpression(token.value, line);
+    else if (token.kind === "reference") e = reference(token.value, line);
     else if (["-", "+", "!", "not", "NOT"].includes(token.value))
       e = { type: "unary", value: token.value, parts: [this.expr(7)], line };
     else if (token.value === "(") {
@@ -417,7 +489,7 @@ class Parser {
       if (op === "=" && (this.at(";") || this.at("<eof>") || this.at("}")))
         return { type: "delete", line, target };
       if (
-        !["variable", "index"].includes(target.type) ||
+        !["variable", "reference", "index"].includes(target.type) ||
         (local && target.type !== "variable")
       )
         throw new CodeError("Неверная цель присваивания", line);
@@ -572,18 +644,10 @@ export function executeCode(
                     PI: Math.PI,
                   } as CodeVariables
                 )[name] ?? null);
-  const interpolate = (text: string) =>
-    text.replace(
-      /#\{((?:(?:project|проект|client|клиент)\.)?[\p{L}_][\p{L}\p{N}_]*)\}/gu,
-      (_, key) =>
-        codeString(
-          get(
-            key
-              .replace(/^(?:client|клиент)\./, "")
-              .replace(/^проект\./, "project."),
-          ),
-        ),
-    );
+  const numeric = (v: CodeValue) =>
+    typeof v === "number" ||
+    (typeof v === "string" &&
+      /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(v.trim()));
   const number = (v: CodeValue, line: number) => {
     const n = Number(v);
     if (!Number.isFinite(n)) throw new CodeError("Ожидается число", line);
@@ -598,6 +662,7 @@ export function executeCode(
           : v;
     const x = date(a),
       y = date(b);
+    if (numeric(x) && numeric(y)) return Math.sign(Number(x) - Number(y));
     return x === y
       ? 0
       : typeof x === "string" && typeof y === "string"
@@ -608,6 +673,22 @@ export function executeCode(
           ? -1
           : 1;
   };
+  const referenceKey = (e: Expr): string =>
+    variableName(
+      e.parts
+        .map((part) => {
+          const value = codeString(evaluate(part));
+          // Dynamic fragments may select a name, but cannot change its static scope.
+          if (part.type === "reference" && !/^[\p{L}\p{N}_]*$/u.test(value))
+            throw new CodeError(
+              "Недопустимое имя вложенной переменной",
+              e.line,
+            );
+          return value;
+        })
+        .join(""),
+      e.line,
+    );
   const evaluate = (e: Expr): CodeValue => {
     tick(e.line);
     let result: CodeValue;
@@ -615,10 +696,13 @@ export function executeCode(
       b = () => evaluate(e.parts[1]);
     switch (e.type) {
       case "literal":
-        result = e.value as number;
+        result = e.value as CodeValue;
         break;
       case "string":
-        result = interpolate(e.value as string);
+        result = e.parts.map((part) => codeString(evaluate(part))).join("");
+        break;
+      case "reference":
+        result = get(referenceKey(e));
         break;
       case "variable":
         result = get(e.value as string);
@@ -711,9 +795,11 @@ export function executeCode(
           m = () => number(y, e.line);
         result =
           op === "+"
-            ? typeof x === "string" || typeof y === "string"
-              ? codeString(x) + codeString(y)
-              : n() + m()
+            ? numeric(x) && numeric(y)
+              ? n() + m()
+              : typeof x === "string" || typeof y === "string"
+                ? codeString(x) + codeString(y)
+                : n() + m()
             : op === "-"
               ? n() - m()
               : op === "*"
@@ -751,8 +837,11 @@ export function executeCode(
     local = false,
     remove = false,
   ): void => {
-    if (target.type === "variable") {
-      const key = safeCodeKey(target.value as string);
+    if (target.type === "variable" || target.type === "reference") {
+      const key =
+        target.type === "reference"
+          ? referenceKey(target)
+          : safeCodeKey(target.value as string);
       if (Object.hasOwn(options.builtins ?? {}, key))
         throw new CodeError(
           `Служебная переменная «${key}» доступна только для чтения`,
@@ -800,12 +889,28 @@ export function executeCode(
           const old = evaluate(s.target!);
           value =
             s.op === "+=" &&
+            !(numeric(old) && numeric(value)) &&
             (typeof old === "string" || typeof value === "string")
               ? codeString(old) + codeString(value)
               : number(old, s.line) +
                 (s.op === "-=" ? -1 : 1) * number(value, s.line);
         }
-        set(s.target!, checkCodeValue(value), s.local);
+        // Salebot clears a persisted variable with either `name =` or `name = ""`.
+        set(
+          s.target!,
+          checkCodeValue(value),
+          s.local,
+          s.op === "=" &&
+            value === "" &&
+            !s.local &&
+            s.target!.type !== "index" &&
+            !Object.hasOwn(
+              locals,
+              s.target!.type === "reference"
+                ? referenceKey(s.target!)
+                : (s.target!.value as string),
+            ),
+        );
       } else if (s.type === "delete") set(s.target!, null, false, true);
       else if (s.type === "expr") evaluate(s.expr!);
       else if (s.type === "if") {
@@ -815,7 +920,9 @@ export function executeCode(
         const index =
           s.init?.target?.type === "variable"
             ? (s.init.target.value as string)
-            : null;
+            : s.init?.target?.type === "reference"
+              ? referenceKey(s.init.target)
+              : null;
         const saved =
           index && Object.hasOwn(locals, index) ? locals[index] : undefined;
         if (index) locals[index] = get(index);
