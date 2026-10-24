@@ -1,4 +1,4 @@
-# Лендинг Flowbot — локальная версия D070–D075
+# Лендинг Flowbot — локальная версия D070–D076
 
 Дата: 2026-10-24, Europe/Berlin. Референс: https://gpuniq.com/.
 
@@ -20,6 +20,8 @@
 Исходники: `apps/web/src/app/landing/page.tsx`, `landing.tsx`, `landing.module.css`. Тексты находятся в TSX; данные вкладок/FAQ собраны в верхней части файла. Схемы — собственные SVG/HTML/CSS, сохранённые вместе с исходниками. Активные favicon и брендовые варианты не менялись.
 
 ## Локальный просмотр
+
+**D076, подчёркивание ссылок:** по просьбе основателя линия при наведении проявляется целиком (opacity 0→1 за 200 ms) и поднимается снизу на 6 px за 240 ms. Прежнее горизонтальное scaleX-раскрытие удалено. При уходе — обратное движение/затухание, keyboard focus-visible использует те же правила; reduced-motion сохраняет мгновенную смену. Browser QA desktop 1265 px: исходное/hover/уход дали opacity 0/1/0 и translateY 6/0/6, проверены настоящее :hover и клавиатурный фокус, console error/warn нет. [Снимок](images/landing-nav-underline.png). CSS собран dev-сервером, форматирование/diff/HTTP 200 пройдены; полный production build и backend-набор для этой CSS-правки не повторялись. Локальный коммит `style: fade navigation underline upward on hover`, без push/deploy. Следующее — оценка движения основателем.
 
 **D075, актуальный материал:** основатель прислал сравнение баров и потребовал идентичную прозрачность GPUniq; D074 с 80% подложкой отклонён. Получены свежая HTML-разметка и computed styles живого https://gpuniq.com/. Материал перенесён точно, прежняя 80% заливка/дополнительные слои/SVG-фильтр удалены. Сравнение семи computed properties референса с баром и dropdown дало полное совпадение: backgroundColor/backgroundImage/backdropFilter/boxShadow/border/opacity/filter. [JSON сравнения](landing-glass-parity.json). Dropdown перенесён рядом с баром, чтобы родительский backdrop-filter не ограничивал размытие его фона. Якорная ссылка закрывает меню, overflow/console error/warn нет. Проверены бар над тёмным заголовком и dropdown: [бар](images/landing-reference-glass.png), [меню](images/landing-reference-dropdown.png). Финальный build/TypeScript/HTTP 200 прошли; коммит `fix: use GPUniq glass material without extra layers`, без push/deploy. Оценка основателя ещё ожидается.
 

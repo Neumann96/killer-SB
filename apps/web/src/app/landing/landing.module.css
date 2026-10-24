@@ -207,15 +207,21 @@
   height: 1px;
   content: "";
   background: #0eb89b;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 200ms;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition:
+    opacity 200ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.desktopLinks a:hover {
+.desktopLinks a:hover,
+.desktopLinks a:focus-visible {
   color: #0a9e87;
 }
-.desktopLinks a:hover::after {
-  transform: scaleX(1);
+.desktopLinks a:hover::after,
+.desktopLinks a:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
 }
 .navActions {
   display: flex;
