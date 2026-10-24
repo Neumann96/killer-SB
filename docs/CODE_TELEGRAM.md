@@ -90,7 +90,7 @@ Receipts сохраняют исходное состояние, фиксиро�
 
 Добавлена **аддитивная миграция PostgreSQL 6**; существующие таблицы/шифротекст не переписываются. Эта пачка не размещена: production остаётся `8f7afaa`. Применение миграции — при следующем явном пакетном deploy. Нагрузочная приёмка и живой smoke конкретных Telegram-прав/Business/провайдера остаются отдельными проверками, а не заявленным полным паритетом Salebot.
 
-Проверки: полный PostgreSQL-набор, типы web/worker, production build, worker release bundle; browser QA на синтетическом проекте, без Telegram poller. Подробные результаты и release-состояние — в PROJECT_CONTEXT.md. Скриншот: `docs/images/code-telegram-editor.png`.
+Код: `aca5b50` + `26d7dfd`. Финальный [Linux CI 40077107119](https://github.com/Neumann96/killer-SB/actions/runs/40077107119): 239 тестов/21 файл PostgreSQL, типы web/worker, production build, worker release bundle и package прошли; deploy step skipped. Также выполнен изолированный старт bundle без ботов/токенов; browser QA на синтетическом проекте, без Telegram poller. Подробные результаты и release-состояние — в PROJECT_CONTEXT.md. Скриншот: `docs/images/code-telegram-editor.png`.
 
 ## Первичные источники
 
