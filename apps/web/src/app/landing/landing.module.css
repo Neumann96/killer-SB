@@ -190,9 +190,9 @@
   gap: 7px;
   flex-shrink: 0;
   font-size: 23px;
-  font-weight: 820;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -1.3px;
+  letter-spacing: -0.8px;
 }
 .brandDot {
   color: #df4081;
@@ -354,8 +354,8 @@
   align-items: center;
   gap: 11px;
   padding-left: 14px;
-  font-size: 13px;
-  color: #72818b;
+  font-size: 14px;
+  color: #475569;
 }
 .heroAction > span svg {
   color: #21b397;
@@ -427,16 +427,17 @@
   gap: 8px;
   align-items: center;
   padding-bottom: 10px;
-  border-bottom: 1px solid #a2bcb419;
+  border-bottom: 1px solid #dce6eb;
 }
 .heroMiniCard > div strong {
   color: #1aa486;
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 700;
   letter-spacing: -0.6px;
 }
 .heroMiniCard > div span {
-  font-size: 10px;
-  color: #596675;
+  font-size: 12px;
+  color: #475569;
 }
 .heroMiniCard > div > svg {
   margin-left: auto;
@@ -451,16 +452,21 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  line-height: 2.35;
-  color: #4d5968;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.8;
+  color: #334155;
 }
 .heroMiniCard li > span:last-child {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 9px;
+  font-size: 13px;
+}
+.heroMiniCard li svg {
+  width: 14px;
+  height: 14px;
 }
 .miniGreen {
   color: #149a7d;
@@ -469,7 +475,7 @@
   color: #3474c0;
 }
 .tinyNode {
-  color: #73808d;
+  color: #475569;
 }
 .liveDot {
   display: inline-block;
@@ -484,8 +490,8 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 10px;
-  color: #81928f;
+  font-size: 12px;
+  color: #52655f;
   margin-top: 17px;
 }
 .badgeStage {
@@ -803,8 +809,8 @@
   letter-spacing: -0.7px;
 }
 .productCardHead p {
-  color: #7d8b95;
-  font-size: 11px;
+  color: #526174;
+  font-size: 13px;
   margin-top: 4px;
 }
 .status {
@@ -812,7 +818,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.3;
   padding: 5px 8px;
   border-radius: 6px;
@@ -865,13 +871,13 @@
 }
 .productRow strong {
   display: block;
-  font-size: 11px;
-  font-weight: 740;
+  font-size: 14px;
+  font-weight: 600;
 }
 .productRow small {
   display: block;
-  font-size: 9px;
-  color: #7c8994;
+  font-size: 12px;
+  color: #526174;
   margin-top: 1px;
 }
 .sparkline {
@@ -881,7 +887,7 @@
   opacity: 0.65;
 }
 .rowValue {
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 650;
   color: #5b7480;
   min-width: 60px;
@@ -889,6 +895,9 @@
 }
 .productRow .status {
   margin-left: auto;
+}
+.productRow > div:not(.equalizer) {
+  min-width: 0;
 }
 .equalizer {
   display: flex;
@@ -919,7 +928,7 @@
 .secondaryButton {
   min-height: 37px;
   padding: 8px 13px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .secondaryButton {
   display: inline-flex;
@@ -936,8 +945,8 @@
 }
 .demoLabel {
   margin-right: auto;
-  font-size: 9px;
-  color: #98a4a4;
+  font-size: 11px;
+  color: #526174;
 }
 .bento {
   display: grid;
@@ -2433,27 +2442,11 @@
   .heroMiniCard > div {
     gap: 5px;
   }
-  .heroMiniCard > div strong {
-    font-size: 16px;
-  }
-  .heroMiniCard > div span {
-    font-size: 8px;
-  }
-  .heroMiniCard li {
-    font-size: 9px;
-  }
-  .heroMiniCard li > span:last-child {
-    font-size: 8px;
-  }
   .productCard {
     padding: 22px;
   }
   .productCardHead h3 {
     font-size: 17px;
-  }
-  .productCardHead .status {
-    font-size: 7px;
-    padding: 5px;
   }
   .productRow {
     gap: 8px;
@@ -2579,6 +2572,7 @@
     display: none;
   }
   .heroMiniCards {
+    grid-template-columns: 1fr;
     gap: 9px;
   }
   .heroMiniCard {
@@ -2586,12 +2580,6 @@
   }
   .heroMiniCard > div span {
     display: none;
-  }
-  .heroMiniCard li > span:first-child {
-    font-size: 8px;
-  }
-  .heroFootnote {
-    font-size: 8px;
   }
   .badgeSwing {
     width: 280px;
@@ -2630,6 +2618,7 @@
     font-size: 14px;
   }
   .productCards {
+    grid-template-columns: 1fr;
     gap: 17px;
   }
   .productCard {
@@ -2638,14 +2627,7 @@
   .productCardHead .status {
     display: none;
   }
-  .productRow small {
-    font-size: 8px;
-  }
-  .productRow strong {
-    font-size: 10px;
-  }
   .productRow .status {
-    font-size: 7px;
     padding: 4px;
   }
   .sparkline {
@@ -2658,7 +2640,6 @@
   }
   .productCardFoot .primaryButton,
   .secondaryButton {
-    font-size: 9px;
     padding-inline: 10px;
     gap: 5px;
   }
@@ -2883,20 +2864,10 @@
   .heroMiniCard {
     padding: 12px 13px;
   }
-  .heroMiniCard > div strong {
-    font-size: 18px;
-  }
   .heroMiniCard > div svg {
     width: 14px;
   }
-  .heroMiniCard li > span:first-child {
-    font-size: 9px;
-  }
-  .heroMiniCard li > span:last-child {
-    font-size: 8px;
-  }
   .heroFootnote {
-    font-size: 9px;
     margin-top: 16px;
   }
   .badgeStage {
@@ -2983,35 +2954,21 @@
   .productCardHead h3 {
     font-size: 19px;
   }
-  .productCardHead p {
-    font-size: 10px;
-  }
   .productRow {
     min-height: 65px;
     padding-inline: 10px;
   }
-  .productRow strong {
-    font-size: 11px;
-  }
-  .productRow small {
-    font-size: 8px;
-  }
   .productRow .status {
-    font-size: 8px;
     padding: 5px;
   }
   .rowIcon {
     width: 30px;
   }
   .sparkline {
-    width: 65px;
+    display: none;
   }
   .productCardFoot {
     margin-top: 19px;
-  }
-  .productCardFoot .primaryButton,
-  .secondaryButton {
-    font-size: 11px;
   }
   .bento {
     gap: 13px;
@@ -3480,20 +3437,11 @@
   .heroMiniCard {
     padding-inline: 9px;
   }
-  .heroMiniCard li > span:first-child {
-    font-size: 8px;
-  }
-  .heroMiniCard li > span:last-child {
-    font-size: 7px;
-  }
   .badgeSwing {
     width: 280px;
   }
   .productCard {
     padding: 17px;
-  }
-  .productRow small {
-    font-size: 7px;
   }
   .sparkline {
     width: 40px;
