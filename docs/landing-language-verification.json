@@ -29,16 +29,16 @@
   "typecheck": "web and worker passed",
   "productionBuild": "passed",
   "preservedStyles": "navCta/hover, text gradient stops/timing, two-stop CTA gradient/timing equal HEAD",
-  "browserQA": "not performed: local file protocol rejected by browser URL security policy; no workaround attempted",
+  "browserQA": "Production HTTPS browser QA completed; see production report. Earlier local file preview remained blocked by URL policy.",
   "limitations": [
-    "DOM QA does not verify layout/overflow on a real browser/device",
-    "Default static SSR is Russian; English selection applies after hydration",
-    "No separate English SEO route; noindex preserved"
+    "Static SSR stays Russian; English content applies after hydration, no separate English SEO route",
+    "On the initial EN URL load Next can restore the Russian tab title; content/lang/description are English, and manual language selection also updates the tab title"
   ],
   "localServersStarted": false,
   "telegramPollerStarted": false,
-  "pushed": false,
-  "deployed": false,
-  "productionRelease": "6b284ecc30f765d37a4ae897f1d28d64369b39e8",
-  "decision": "D081"
+  "pushed": true,
+  "deployed": true,
+  "productionRelease": "aa0a5079dfeabf71e6bcfe3dc19f9c7e14dcf0fb",
+  "decision": "D081",
+  "productionReport": "landing-language-production-verification.json"
 }

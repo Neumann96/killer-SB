@@ -1,0 +1,112 @@
+{
+  "date": "2026-10-24",
+  "release": "aa0a5079dfeabf71e6bcfe3dc19f9c7e14dcf0fb",
+  "workflow": "https://github.com/Neumann96/killer-SB/actions/runs/40121540276",
+  "health": {
+    "status": "ok",
+    "database": "postgres",
+    "worker": true,
+    "release": "aa0a5079dfeabf71e6bcfe3dc19f9c7e14dcf0fb"
+  },
+  "pages": [
+    {
+      "path": "/landing",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/landing?lang=en",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/landing?lang=ru",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/landing/palettes",
+      "status": 200,
+      "assets": 10
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "assets": 12
+    },
+    {
+      "path": "/bots",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/broadcasts",
+      "status": 200,
+      "assets": 11
+    }
+  ],
+  "languageBundle": {
+    "english": true,
+    "russian": true,
+    "storageKey": true,
+    "germanOption": false
+  },
+  "workspaceLocaleCodeAbsent": true,
+  "noindex": true,
+  "staticSsrLanguage": "ru; EN is applied after hydration",
+  "navigation": "background:#2563eb;border-radius:12px;justify-content:center;align-items:center;min-height:36px;padding:8px20px;font-size:14px;font-weight:600;transition:background.2s,transform.2s;display:flex;box-shadow:inset01px#ffffff59,04px14px-4px#2563eb73;color:#fff!important",
+  "cta": "white-space:nowrap;background:linear-gradient(105deg,var(--landing-primary)0%,var(--landing-secondary)100%);background-size:200%100%;border-radius:12px;justify-content:center;align-items:center;gap:14px;min-height:42px;padding:10px18px;font-size:13px;font-weight:750;transition:transform.2s,box-shadow.2s,filter.2s;animation:10sease-in-outinfinitealternateFIfSNa_gradient-flow;display:inline-flex;box-shadow:05px14px#c2257425,inset01px1px#fff5;color:#fff!important",
+  "textGradient": "color:var(--landing-primary);background:linear-gradient(105deg,var(--landing-primary)0%,var(--landing-blend)25%,var(--landing-secondary)50%,var(--landing-blend)75%,var(--landing-primary)100%);-webkit-text-fill-color:transparent;background-size:200%100%;-webkit-background-clip:text;background-clip:text;animation:5sease-in-outinfinitealternateFIfSNa_gradient-flow",
+  "privateApi": 401,
+  "ci": {
+    "status": "success",
+    "testsPassed": 276,
+    "testFilesPassed": 25,
+    "typecheck": true,
+    "build": true,
+    "bundle": true,
+    "nginx": true,
+    "package": true,
+    "deploy": true
+  },
+  "browserQA": {
+    "status": "passed for requested language menu and page content",
+    "desktop": {
+      "width": 1280,
+      "height": 720,
+      "russianAndEnglish": true,
+      "exactlyTwoLanguages": true,
+      "germanAbsent": true,
+      "rememberedWithoutUrlParameter": true,
+      "escapeFocusReturn": true,
+      "blueNavigationButton": "rgb(37, 99, 235)",
+      "horizontalOverflow": false,
+      "screenshot": "images/landing-language-production-desktop.png"
+    },
+    "mobile": {
+      "width": 442,
+      "height": 764,
+      "documentScrollWidth": 427,
+      "russianAndEnglish": true,
+      "exactlyTwoLanguages": true,
+      "nestedEscape": true,
+      "horizontalOverflow": false,
+      "screenshot": "images/landing-language-production-mobile.png"
+    },
+    "englishPreviews": [
+      "Builder",
+      "Broadcasts",
+      "Telegram",
+      "Code"
+    ],
+    "previewsCyrillic": false,
+    "consoleWarnings": 0,
+    "consoleErrors": 0,
+    "defaultViewportRestored": true,
+    "tabPreserved": true
+  },
+  "limitations": [
+    "Static SSR stays Russian; English content applies after hydration, no separate English SEO route",
+    "On the initial EN URL load Next can restore the Russian tab title; content/lang/description are English, and manual language selection also updates the tab title"
+  ]
+}
