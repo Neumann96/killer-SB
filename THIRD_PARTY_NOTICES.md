@@ -1,5 +1,9 @@
 # Third-party notices
 
+## Inter — landing typography
+
+Source: https://github.com/rsms/inter, installed through @fontsource-variable/inter 5.3.0. Copyright 2016 The Inter Project Authors. The font is licensed under SIL Open Font License 1.1; its complete notice is preserved in [Inter-OFL.txt](docs/licenses/Inter-OFL.txt). Inter is applied to `/landing`; the workspace keeps Manrope.
+
 ## Manrope — UI typography and outlined brand f
 
 Source: https://github.com/sharanda/manrope, installed through @fontsource-variable/manrope 5.3.0. Copyright 2019 The Manrope Project Authors. The source font is licensed under SIL Open Font License 1.1; its complete notice is preserved in [Manrope-OFL.txt](docs/licenses/Manrope-OFL.txt). Brand assets use an outlined glyph with the same italic treatment as the existing interface.

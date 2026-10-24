@@ -1,5 +1,7 @@
 # flowbot mark
 
+On the landing page, the founder selected the full `flowbot.` wordmark without a separate f icon (D071, 2026-10-24). It uses Inter Variable at weight 820 with the existing rose point. The sidebar mark, active white favicon, and all SVG/PNG alternatives below remain preserved.
+
 Two requested PNG exports, both 1024×1024:
 
 - `flowbot-mark-transparent.png` — RGBA with a transparent background.

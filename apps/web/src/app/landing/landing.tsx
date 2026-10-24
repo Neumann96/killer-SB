@@ -134,21 +134,9 @@ const questions = [
   },
 ];
 
-function Brand({ small = false }: { small?: boolean }) {
+function Brand() {
   return (
-    <a
-      className={`${s.brand} ${small ? s.brandSmall : ""}`}
-      href="#top"
-      aria-label="flowbot — наверх"
-    >
-      {/* The existing vector brand stays local and is shared with the product. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/brand/flowbot-mark-transparent.svg"
-        width="34"
-        height="34"
-        alt=""
-      />
+    <a className={s.brand} href="#top" aria-label="flowbot — наверх">
       <span>
         flowbot<span className={s.brandDot}>.</span>
       </span>
@@ -871,7 +859,6 @@ export function Landing() {
             </a>
             <a className={s.navCta} href="/">
               Начать
-              <ArrowUpRight size={15} />
             </a>
             <button
               id="landing-menu-toggle"
