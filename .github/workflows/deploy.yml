@@ -39,6 +39,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Validate nginx configuration
+        run: bash scripts/check-nginx.sh
       - run: pnpm build && node scripts/build-release.mjs
       - name: Package release
         run: |

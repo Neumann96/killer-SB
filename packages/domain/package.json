@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./password-policy": "./src/password-policy.ts",
     "./code": "./src/code.ts",
     "./code-native-functions": "./src/code-native-functions.ts",
     "./code-functions": "./src/code-functions.ts",

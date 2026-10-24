@@ -1,3 +1,7 @@
+export const authSecuritySchema = `
+CREATE INDEX IF NOT EXISTS auth_attempts_expiry ON auth_attempts(expires_at);
+CREATE INDEX IF NOT EXISTS account_sessions_expiry ON account_sessions(expires_at);
+`;
 export const codeSchema = `
 CREATE TABLE IF NOT EXISTS code_executions(job_id TEXT PRIMARY KEY,payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS code_contacts(bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,payload TEXT NOT NULL,owner_job TEXT,PRIMARY KEY(bot_id,contact_key));

@@ -1,4 +1,5 @@
 import { TelegramError } from "@killer-sb/server/telegram";
+import { isIP } from "node:net";
 import { MediaError } from "@killer-sb/server/media";
 import {
   CollaborationError,
@@ -6,14 +7,31 @@ import {
 } from "@killer-sb/server/collaboration";
 export const sessionCookie = "flowbot_session";
 export function cookieToken(request: Request) {
-  return (
+  const values =
     request.headers
       .get("cookie")
       ?.split(";")
       .map((part) => part.trim())
-      .find((part) => part.startsWith(`${sessionCookie}=`))
-      ?.slice(sessionCookie.length + 1) ?? null
-  );
+      .filter((part) => part.startsWith(`${sessionCookie}=`)) ?? [];
+  if (values.length !== 1) return null;
+  const token = values[0].slice(sessionCookie.length + 1);
+  return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+}
+export function authClient(request: Request): string {
+  // Production Next listens only on loopback; deploy/nginx.conf OVERWRITES
+  // X-Forwarded-For with $remote_addr. Do not expose that upstream directly.
+  if (process.env.NODE_ENV !== "production") return "local";
+  const address = request.headers.get("x-forwarded-for")?.trim() ?? "";
+  const version = isIP(address);
+  try {
+    return version === 6
+      ? new URL(`http://[${address}]`).hostname
+      : version === 4
+        ? address
+        : "unattributed";
+  } catch {
+    return "unattributed";
+  }
 }
 export async function requireAccount(request: Request) {
   const user = await getCollaborationRepository().session(cookieToken(request));
@@ -40,35 +58,67 @@ export function checkLocal(request: Request, mutation = false) {
 export function secureCookies(request: Request) {
   return new URL(process.env.APP_URL ?? request.url).protocol === "https:";
 }
-export async function readBody(request: Request): Promise<unknown> {
-  if (!request.headers.get("content-type")?.startsWith("application/json"))
+export async function readBody(
+  request: Request,
+  maximum = 32 * 1024 * 1024,
+  timeoutMs = 30000,
+): Promise<unknown> {
+  if (
+    !/^application\/json(?:\s*;|$)/i.test(
+      request.headers.get("content-type") ?? "",
+    )
+  )
     throw new Error("BODY");
+  if (Number(request.headers.get("content-length")) > maximum)
+    throw new CollaborationError(413, "Слишком большой запрос.");
   const reader = request.body?.getReader();
   if (!reader) throw new Error("BODY");
   const parts: Uint8Array[] = [];
   let size = 0;
-  while (true) {
-    const part = await reader.read();
-    if (part.done) break;
-    size += part.value.byteLength;
-    if (size > 32 * 1024 * 1024) {
-      await reader.cancel();
-      throw new Error("BODY");
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new CollaborationError(408, "Истекло время загрузки запроса."));
+      void reader.cancel().catch(() => {});
+    }, timeoutMs);
+  });
+  try {
+    while (true) {
+      const part = await Promise.race([reader.read(), timeout]);
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > maximum) {
+        void reader.cancel().catch(() => {});
+        throw new CollaborationError(413, "Слишком большой запрос.");
+      }
+      parts.push(part.value);
     }
-    parts.push(part.value);
+    return JSON.parse(Buffer.concat(parts).toString("utf8"));
+  } finally {
+    clearTimeout(timer!);
   }
-  return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 export function apiFailure(error: unknown) {
   if (error instanceof CollaborationError || error instanceof MediaError)
     return Response.json(
       { error: error.message },
-      { status: error.status, headers: { "Cache-Control": "no-store" } },
+      {
+        status: error.status,
+        headers: {
+          "Cache-Control": "no-store",
+          ...([429, 503].includes(error.status)
+            ? { "Retry-After": error.status === 429 ? "300" : "3" }
+            : {}),
+        },
+      },
     );
   if (error instanceof TelegramError)
     return Response.json(
       { error: error.message },
-      { status: error.code === 401 ? 422 : 502 },
+      {
+        status: error.code === 401 ? 422 : 502,
+        headers: { "Cache-Control": "no-store" },
+      },
     );
   if (
     error instanceof Error &&
@@ -76,10 +126,10 @@ export function apiFailure(error: unknown) {
   )
     return Response.json(
       { error: "Запрос недоступен с этого адреса." },
-      { status: 403 },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   return Response.json(
     { error: "Не удалось выполнить запрос. Проверьте данные и повторите." },
-    { status: 400 },
+    { status: 400, headers: { "Cache-Control": "no-store" } },
   );
 }

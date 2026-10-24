@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, LoaderCircle, LogOut, Plus, Users, X } from "lucide-react";
+import { passwordPolicyError } from "@killer-sb/domain/password-policy";
 import {
   editorPermissions,
   viewerPermissions,
@@ -267,6 +268,10 @@ export function AccountWorkspace({ children }: { children: ReactNode }) {
     setBusy(true);
     setError("");
     try {
+      if(mode==="register"){
+        const error=passwordPolicyError(String(values.get("password")??""));
+        if(error)throw new Error(error);
+      }
       accept(
         await api<{ user: Account; projects: Project[] }>(
           `auth/${mode}`,
@@ -404,11 +409,13 @@ export function AccountWorkspace({ children }: { children: ReactNode }) {
                   mode === "register" ? "new-password" : "current-password"
                 }
                 required
-                minLength={mode === "register" ? 12 : 1}
+                minLength={mode === "register" ? 15 : 1}
                 maxLength={256}
               />
             </label>
-            {mode === "register" && <small>Не менее 12 символов</small>}
+            {mode === "register" && (
+              <small>Не менее 15 символов — можно использовать фразу</small>
+            )}
             {error && (
               <p className="form-error" role="alert">
                 {error}

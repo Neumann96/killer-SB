@@ -24,6 +24,16 @@ export class RequestError extends Error {
   }
 }
 export async function api<T>(path: string, body?: unknown): Promise<T> {
+  if (
+    /^auth\/(login|register)$/.test(path) &&
+    typeof window !== "undefined" &&
+    window.location.protocol !== "https:" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)
+  )
+    throw new RequestError(
+      403,
+      "Для безопасного входа откройте сайт по HTTPS.",
+    );
   const response = await fetch(
     `/api/collaboration/${path}`,
     body === undefined

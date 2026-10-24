@@ -1,10 +1,4 @@
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  scrypt,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   emptyFlow,
@@ -33,6 +27,13 @@ import {
 } from "@killer-sb/domain/collaboration";
 import { getRepository, LocalRepository } from "./index";
 import { validateMediaReferences } from "./media";
+import { passwordPolicyError } from "@killer-sb/domain/password-policy";
+import {
+  passwords,
+  PasswordCapacityError,
+  minimumPasswordLength,
+  validSessionToken,
+} from "./auth-password";
 export class CollaborationError extends Error {
   constructor(
     public status: number,
@@ -45,7 +46,7 @@ const fail = (status: number, message: string): never => {
   throw new CollaborationError(status, message);
 };
 const emailSchema = z.string().trim().toLowerCase().email().max(254);
-const passwordSchema = z.string().min(12).max(256);
+const passwordSchema = z.string().min(minimumPasswordLength).max(256);
 const idSchema = z.string().min(1).max(120);
 export const commandSchema = z.object({
   operationId: z.string().uuid(),
@@ -93,16 +94,6 @@ type OperationRow = {
 };
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("hex");
-const passwordHash = (password: string, salt: string) =>
-  new Promise<Buffer>((resolve, reject) =>
-    scrypt(
-      password,
-      salt,
-      64,
-      { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 },
-      (error, result) => (error ? reject(error) : resolve(result)),
-    ),
-  );
 // Wakeups are an optimization. SSE also tails the indexed persistent event log,
 // so a different Next worker or a missed in-process notification cannot lose edits.
 const busKey = Symbol.for("flowbot.collaboration.wakeups");
@@ -162,7 +153,7 @@ export class CollaborationRepository {
     };
   }
   async session(token: string | null): Promise<Account | null> {
-    if (!token || token.length > 100) return null;
+    if (!validSessionToken(token)) return null;
     const row = (await this.db
       .prepare(
         "SELECT user_id FROM account_sessions WHERE id=? AND expires_at>?",
@@ -175,7 +166,7 @@ export class CollaborationRepository {
     return row ? await this.account(row.user_id) : null;
   }
   async logout(token: string | null) {
-    if (token)
+    if (validSessionToken(token))
       await this.db
         .prepare("DELETE FROM account_sessions WHERE id=?")
         .run(digest(token));
@@ -189,6 +180,9 @@ export class CollaborationRepository {
     await this.repository.transaction(async () => {
       const id = this.repository.privateLookup(key),
         now = Date.now();
+      await this.db
+        .prepare("DELETE FROM auth_attempts WHERE expires_at<=?")
+        .run(now);
       const row = (await this.db
         .prepare("SELECT attempts,expires_at FROM auth_attempts WHERE id=?")
         .get(id)) as
@@ -216,11 +210,18 @@ export class CollaborationRepository {
   private async newSession(userId: string) {
     const token = randomBytes(32).toString("base64url");
     await this.db
+      .prepare("DELETE FROM account_sessions WHERE expires_at<=?")
+      .run(Date.now());
+    await this.db
       .prepare("INSERT INTO account_sessions VALUES(?,?,?)")
       .run(digest(token), userId, Date.now() + 7 * 86400000);
     return token;
   }
-  async register(input: unknown) {
+  async register(
+    input: unknown,
+    client = "direct",
+    previousToken: string | null = null,
+  ) {
     const data = z
       .object({
         email: emailSchema,
@@ -228,9 +229,21 @@ export class CollaborationRepository {
         name: z.string().trim().min(1).max(80),
       })
       .parse(input);
-    await this.attempt("register-global", 30);
-    const salt = randomBytes(16).toString("hex"),
-      password = (await passwordHash(data.password, salt)).toString("hex"),
+    const passwordError = passwordPolicyError(data.password);
+    if (passwordError) return fail(400, passwordError);
+    await this.attempt(`register-source:${client}`, 30);
+    let credentials: { salt: string; password: string };
+    try {
+      credentials = await passwords.create(data.password);
+    } catch (error) {
+      if (error instanceof PasswordCapacityError)
+        return fail(
+          503,
+          "Сервис входа занят. Повторите через несколько секунд.",
+        );
+      throw error;
+    }
+    const { salt, password } = credentials,
       id = randomUUID();
     return await this.repository.transaction(async () => {
       const first = !(await this.configured());
@@ -262,6 +275,7 @@ export class CollaborationRepository {
           .prepare("UPDATE bots SET project_id=? WHERE project_id IS NULL")
           .run(project.id);
       }
+      await this.logout(previousToken);
       return {
         user: await this.account(id),
         token: await this.newSession(id),
@@ -269,29 +283,61 @@ export class CollaborationRepository {
       };
     });
   }
-  async login(input: unknown) {
+  async login(
+    input: unknown,
+    client = "direct",
+    previousToken: string | null = null,
+  ) {
     const data = z
       .object({ email: emailSchema, password: z.string().max(256) })
       .parse(input);
+    // Reserve the source limit first: blocked callers cannot grow email buckets.
+    await this.attempt(`login-source:${client}`, 100);
     await this.attempt(`login:${data.email}`, 8);
-    await this.attempt("login-global", 100);
     const row = (await this.db
       .prepare("SELECT * FROM accounts WHERE email_key=?")
       .get(this.repository.privateLookup(data.email))) as UserRow | undefined;
-    const hash = await passwordHash(
-      data.password,
-      row?.salt ?? "flowbot-missing-account-salt",
-    );
-    if (!row || !timingSafeEqual(hash, Buffer.from(row.password, "hex")))
+    let verification: { valid: boolean; upgrade: string | null };
+    try {
+      verification = await passwords.verify(data.password, row);
+    } catch (error) {
+      await this.db
+        .prepare(
+          "UPDATE auth_attempts SET attempts=attempts-1 WHERE id=? AND attempts>0",
+        )
+        .run(this.repository.privateLookup(`login:${data.email}`));
+      if (error instanceof PasswordCapacityError)
+        return fail(
+          503,
+          "Сервис входа занят. Повторите через несколько секунд.",
+        );
+      throw error;
+    }
+    if (!row || !verification.valid)
       return fail(401, "Неверный email или пароль.");
-    await this.db
-      .prepare("DELETE FROM auth_attempts WHERE id=?")
-      .run(this.repository.privateLookup(`login:${data.email}`));
-    return {
-      user: await this.account(row.id),
-      token: await this.newSession(row.id),
-      projects: await this.projects(row.id),
-    };
+    return this.repository.transaction(async () => {
+      const current = await this.userRow(row.id);
+      if (
+        !current ||
+        (current.password !== row.password &&
+          current.password !== verification.upgrade) ||
+        current.salt !== row.salt
+      )
+        return fail(401, "Неверный email или пароль.");
+      if (verification.upgrade)
+        await this.db
+          .prepare("UPDATE accounts SET password=? WHERE id=? AND password=?")
+          .run(verification.upgrade, row.id, row.password);
+      await this.db
+        .prepare("DELETE FROM auth_attempts WHERE id=?")
+        .run(this.repository.privateLookup(`login:${data.email}`));
+      await this.logout(previousToken);
+      return {
+        user: await this.account(row.id),
+        token: await this.newSession(row.id),
+        projects: await this.projects(row.id),
+      };
+    });
   }
   async permission(
     userId: string,

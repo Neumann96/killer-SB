@@ -8,6 +8,7 @@ import {
   broadcastSourceStorageSchema,
   broadcastDeliverySchema,
   codeSchema,
+  authSecuritySchema,
 } from "./schema";
 
 // Millisecond timestamps, revisions and counts remain exact JavaScript integers.
@@ -136,6 +137,13 @@ export class PostgresDatabase implements Database {
         await client.query(codeSchema.replace(/\bINTEGER\b/g, "BIGINT"));
         await client.query("INSERT INTO schema_migrations(version) VALUES(6)");
       }
+      if (
+        !(await client.query("SELECT 1 FROM schema_migrations WHERE version=7"))
+          .rowCount
+      ) {
+        await client.query(authSecuritySchema);
+        await client.query("INSERT INTO schema_migrations(version) VALUES(7)");
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -215,7 +223,8 @@ export class SqliteDatabase implements Database {
         broadcastSchema +
         broadcastSourceStorageSchema +
         broadcastDeliverySchema +
-        codeSchema,
+        codeSchema +
+        authSecuritySchema,
     );
     if (
       !this.native

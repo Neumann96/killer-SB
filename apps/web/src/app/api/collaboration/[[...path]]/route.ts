@@ -11,7 +11,8 @@ import {
   requireAccount,
   sessionCookie,
   secureCookies,
-} from "@/lib/server-http";
+  authClient,
+} from "../../../../lib/server-http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type Context = {
@@ -32,6 +33,8 @@ async function dispatch(request: Request, context: Context) {
       [root, id, section, documentId, action, subaction] = paths;
     const repo = getCollaborationRepository();
     if (root === "auth") {
+      if ((mutate && paths.length !== 2) || (!mutate && paths.length !== 1))
+        throw new CollaborationError(404, "Не найдено.");
       if (!mutate) {
         const user = await repo.session(cookieToken(request));
         return json({
@@ -45,12 +48,24 @@ async function dispatch(request: Request, context: Context) {
         return json({ ok: true }, { "Set-Cookie": sessionHeader("", request) });
       }
       if (id === "login" || id === "register") {
-        const result = await repo[id](await readBody(request));
+        if (process.env.NODE_ENV === "production" && !secureCookies(request))
+          throw new CollaborationError(503, "Для входа требуется HTTPS.");
+        if (new URL(request.url).search)
+          throw new CollaborationError(
+            400,
+            "Данные входа передаются только в теле запроса.",
+          );
+        const result = await repo[id](
+          await readBody(request, 8192, 5000),
+          authClient(request),
+          cookieToken(request),
+        );
         return json(
           { user: result.user, projects: result.projects },
           { "Set-Cookie": sessionHeader(result.token, request) },
         );
       }
+      throw new CollaborationError(404, "Не найдено.");
     }
     const user = await requireAccount(request);
     if (root !== "projects") throw new CollaborationError(404, "Не найдено.");
