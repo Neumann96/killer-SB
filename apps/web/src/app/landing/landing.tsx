@@ -137,8 +137,9 @@ const questions = [
 function Brand() {
   return (
     <a className={s.brand} href="#top" aria-label="flowbot — наверх">
-      <span>
-        flowbot<span className={s.brandDot}>.</span>
+      <span className={`flowbot-symbol ${s.wordmark}`} aria-hidden="true">
+        flowbot
+        <span className="brand-point" />
       </span>
     </a>
   );
@@ -873,6 +874,8 @@ export function Landing() {
           </div>
           {menuOpen && (
             <div className={s.mobileMenu} id="landing-mobile-menu">
+              <div className={s.navGlass} aria-hidden="true" />
+              <div className={s.navShine} aria-hidden="true" />
               {navigation.map((link) => (
                 <a
                   href={link.href}

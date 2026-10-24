@@ -28,14 +28,8 @@
   content: "";
   background-image:
     linear-gradient(#849b9810 1px, transparent 1px),
-    linear-gradient(90deg, #849b9810 1px, transparent 1px),
-    linear-gradient(#849b9806 1px, transparent 1px),
-    linear-gradient(90deg, #849b9806 1px, transparent 1px);
-  background-size:
-    40px 40px,
-    40px 40px,
-    8px 8px,
-    8px 8px;
+    linear-gradient(90deg, #849b9810 1px, transparent 1px);
+  background-size: 40px 40px;
   mask-image: linear-gradient(#000 40%, transparent);
 }
 .page a {
@@ -144,7 +138,7 @@
   justify-content: space-between;
   gap: 22px;
   min-height: 56px;
-  max-width: 1100px;
+  max-width: 1024px;
   margin: auto;
   padding: 8px 9px 8px 18px;
   border-radius: 19px;
@@ -187,12 +181,13 @@
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   flex-shrink: 0;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.8px;
+  font-size: 22px;
+}
+.wordmark {
+  font-family: "Manrope Variable", "Segoe UI", sans-serif;
+  font-size: inherit;
+  height: 0.86em;
 }
 .brandDot {
   color: #df4081;
@@ -2527,9 +2522,6 @@
   .desktopLinks > a:nth-child(2) {
     display: none;
   }
-  .brand {
-    font-size: 21px;
-  }
   .nav {
     gap: 12px;
     padding-left: 12px;
@@ -2769,9 +2761,6 @@
     border-radius: 18px;
     min-height: 58px;
   }
-  .brand {
-    font-size: 23px;
-  }
   .desktopLinks,
   .loginLink {
     display: none;
@@ -2796,11 +2785,11 @@
     left: 0;
     right: 0;
     padding: 12px;
-    border: 1px solid #fffc;
+    isolation: isolate;
+    border: 1px solid #fff9;
     border-radius: 18px;
-    background: #f8fdfbf5;
+    background: transparent;
     box-shadow: 0 13px 25px #27423c16;
-    backdrop-filter: blur(20px);
     animation: content-enter 200ms both;
   }
   .mobileMenu a {
@@ -2811,8 +2800,12 @@
     align-items: center;
     border-radius: 9px;
   }
+  .mobileMenu .navGlass {
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+  }
   .mobileMenu a:hover {
-    background: #e8f1ed;
+    background: #ffffff38;
   }
   .hero {
     grid-template-columns: 1fr;
@@ -3409,10 +3402,6 @@
 @media (max-width: 370px) {
   .nav {
     gap: 6px;
-  }
-  .nav .brand {
-    gap: 4px;
-    font-size: 20px;
   }
   .navCta {
     gap: 6px;

@@ -1,6 +1,6 @@
 # flowbot mark
 
-On the landing page, the founder selected the full `flowbot.` wordmark without a separate f icon (D071, 2026-10-24). Following the founder's correction in D072, it uses Inter Variable at weight 600 and tracking -0.8px with the existing rose point; the earlier weight 820 was rejected as too heavy. The sidebar mark, active white favicon, and all SVG/PNG alternatives below remain preserved.
+On the landing page, the founder selected the platform's full italic `flowbot` wordmark with the rose point, without a separate f icon (D073, 2026-10-24). It reuses the existing `flowbot-symbol` / `brand-point` rules: Manrope Variable, weight 850, italic, tracking -1.4px, graphite #222228 and rose #df4081. Its landing header scale is 22px, giving a roughly 19px-high mark in the compact bar; earlier upright Inter variants are superseded. The sidebar mark, active white favicon, and all SVG/PNG alternatives below remain preserved.
 
 Two requested PNG exports, both 1024×1024:
 
