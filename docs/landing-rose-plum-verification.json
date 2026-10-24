@@ -1,0 +1,42 @@
+{
+  "health": {
+    "status": "ok",
+    "database": "postgres",
+    "worker": true,
+    "release": "6b284ecc30f765d37a4ae897f1d28d64369b39e8"
+  },
+  "pages": [
+    {
+      "path": "/landing",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/landing/palettes",
+      "status": 200,
+      "assets": 10
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "assets": 12
+    },
+    {
+      "path": "/bots",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/broadcasts",
+      "status": 200,
+      "assets": 11
+    }
+  ],
+  "navigation": "background:#2563eb;border-radius:12px;justify-content:center;align-items:center;min-height:36px;padding:8px20px;font-size:14px;font-weight:600;transition:background.2s,transform.2s;display:flex;box-shadow:inset01px#ffffff59,04px14px-4px#2563eb73;color:#fff!important",
+  "cta": "white-space:nowrap;background:linear-gradient(105deg,var(--landing-primary)0%,var(--landing-secondary)100%);background-size:200%100%;border-radius:12px;justify-content:center;align-items:center;gap:14px;min-height:42px;padding:10px18px;font-size:13px;font-weight:750;transition:transform.2s,box-shadow.2s,filter.2s;animation:10sease-in-outinfinitealternateFIfSNa_gradient-flow;display:inline-flex;box-shadow:05px14px#c2257425,inset01px1px#fff5;color:#fff!important",
+  "text": "color:var(--landing-primary);background:linear-gradient(105deg,var(--landing-primary)0%,var(--landing-blend)25%,var(--landing-secondary)50%,var(--landing-blend)75%,var(--landing-primary)100%);-webkit-text-fill-color:transparent;background-size:200%100%;-webkit-background-clip:text;background-clip:text;animation:5sease-in-outinfinitealternateFIfSNa_gradient-flow",
+  "paletteCta": "background:linear-gradient(105deg, var(--accent-a) 0%, var(--accent-b) 100%);background-size:200% 100%;animation:10s ease-in-out infinite alternate GHORBG_palette-flow",
+  "editorHint": true,
+  "privateApi": 401,
+  "browserQA": "unavailable: in-app webview attachment timed out; no visual verification claimed"
+}
