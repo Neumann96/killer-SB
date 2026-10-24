@@ -1,3 +1,4 @@
+import { telegramUpdateTypes } from "@killer-sb/domain/telegram-api-methods";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { getRepository } from "@killer-sb/server";
@@ -36,7 +37,7 @@ async function poll(id: string) {
           {
             offset: bot.offset,
             timeout: 15,
-            allowed_updates: ["message", "callback_query"],
+            allowed_updates: telegramUpdateTypes,
           },
           20000,
         );

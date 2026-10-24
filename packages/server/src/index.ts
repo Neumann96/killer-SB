@@ -18,6 +18,7 @@ import path from "node:path";
 import os from "node:os";
 import { publishFlow, type Flow, type Publication } from "@killer-sb/domain";
 import { validateMediaReferences } from "./media";
+import type { CodeVariables, CodeValue } from "@killer-sb/domain/code";
 export type ConnectedBot = {
   id: string;
   name: string;
@@ -50,6 +51,11 @@ export type Session = {
   waiting: boolean;
   tags: string[];
   stopped: boolean;
+  variables?: CodeVariables;
+  telegramUpdate?: CodeValue;
+  lastMessageId?: number;
+  eventExecution?: boolean;
+  eventVariables?: CodeVariables;
   // Campaign executions use their own state; contactKey points to the real subscription.
   contactKey?: string;
   broadcastId?: string;
@@ -209,9 +215,9 @@ export class LocalRepository {
   async session(id: string): Promise<Session | null> {
     const row = (await this.db
       .prepare(
-        "SELECT payload FROM sessions WHERE id=? UNION ALL SELECT payload FROM broadcast_sessions WHERE id=?",
+        "SELECT payload FROM sessions WHERE id=? UNION ALL SELECT payload FROM broadcast_sessions WHERE id=? UNION ALL SELECT payload FROM event_sessions WHERE id=?",
       )
-      .get(id, id)) as
+      .get(id, id, id)) as
       | {
           payload: string;
         }
@@ -221,9 +227,11 @@ export class LocalRepository {
   async putSession(id: string, bot: string, session: Session) {
     await this.db
       .prepare(
-        session.contactKey
-          ? "INSERT INTO broadcast_sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"
-          : "INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
+        session.eventExecution
+          ? "INSERT INTO event_sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"
+          : session.contactKey
+            ? "INSERT INTO broadcast_sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload"
+            : "INSERT INTO sessions VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
       )
       .run(id, bot, seal(session, this.key, `session:${id}`));
   }
@@ -243,6 +251,18 @@ export class LocalRepository {
         session.step,
         due,
       );
+    if (
+      session.eventExecution &&
+      [
+        "pre_checkout_query",
+        "shipping_query",
+        "inline_query",
+        "callback_query",
+      ].includes(String(session.eventVariables?.event_type))
+    )
+      await this.db
+        .prepare("INSERT OR IGNORE INTO code_urgent_jobs VALUES(?)")
+        .run(`${session.runId}:${session.step}`);
   }
   async ticket(payload: {
     sessionId: string;

@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./code": "./src/code.ts",
+    "./code-native-functions": "./src/code-native-functions.ts",
+    "./code-functions": "./src/code-functions.ts",
+    "./telegram-functions": "./src/telegram-functions.ts",
+    "./telegram-api-methods": "./src/telegram-api-methods.ts",
+    "./telegram-api-parameters": "./src/telegram-api-parameters.ts",
+    "./telegram-currencies": "./src/telegram-currencies.ts",
     ".": "./src/index.ts",
     "./simulation": "./src/simulation.ts",
     "./telegram-text": "./src/telegram-text.ts",
@@ -10,6 +17,12 @@
     "./broadcasts": "./src/broadcasts.ts"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
+    "luxon": "3.7.2",
+    "re2js": "2.9.0",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/luxon": "3.7.6"
   }
 }

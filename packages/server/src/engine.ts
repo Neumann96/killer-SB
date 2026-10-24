@@ -9,6 +9,7 @@ import {
 import {
   parseTelegramText,
   renderMessageText,
+  isTelegramUrl,
 } from "@killer-sb/domain/telegram-text";
 import { LocalRepository, type Job, type Session } from "./index";
 import {
@@ -18,6 +19,21 @@ import {
   type TelegramUpload,
 } from "./telegram";
 import { MediaStore, MediaError, mediaMetadata } from "./media";
+import { CodeError } from "@killer-sb/domain/code";
+import { executeJobCode, sessionCodeVariables } from "./code-runtime";
+import {
+  routeTelegramEvent,
+  telegramEventContext,
+  inlineBotResults,
+} from "./telegram-events";
+import { rememberTelegramMessage } from "./code-message-history";
+import { codeProjectScope, readCodeProject } from "./code-project";
+import { validCodeCheckout } from "./code-payments";
+import {
+  migrateContactLabels,
+  contactCodeLabels,
+  codeDataEffect,
+} from "./code-data";
 export class LocalEngine {
   constructor(
     private repo: LocalRepository,
@@ -31,6 +47,10 @@ export class LocalEngine {
     const callback = update.callback_query;
     const callbackId = callback?.id;
     let callbackText = "Кнопка больше не активна";
+    let customCallback = false;
+    let accepted = false,
+      inlineAnswer: { id: string; results: unknown[] } | null = null;
+    let checkoutAnswer: { id: string; ok: boolean } | null = null;
     await this.repo.transaction(async () => {
       const bot = await this.repo.bot(botId);
       if (!bot?.enabled || !bot.active_flow) return;
@@ -38,6 +58,7 @@ export class LocalEngine {
         .prepare("INSERT OR IGNORE INTO updates VALUES(?,?)")
         .run(botId, update.update_id);
       if (!inserted.changes) return;
+      accepted = true;
       await this.repo.db
         .prepare("UPDATE bots SET offset=max(offset,?) WHERE id=?")
         .run(update.update_id + 1, botId);
@@ -53,7 +74,21 @@ export class LocalEngine {
         const command = normalizeStartInput(message.text);
         const start = findStartBlock(flow.nodes, command);
         const stopped = command === "/stop";
-        if (!stopped && !start) return;
+        const pause = await this.repo.db
+          .prepare(
+            "SELECT until_at FROM code_pauses WHERE bot_id=? AND contact_key=?",
+          )
+          .get(botId, key);
+        if (pause?.until_at > Date.now() && !stopped && command !== "/start")
+          return;
+        if (command === "/start")
+          await this.repo.db
+            .prepare("DELETE FROM code_pauses WHERE bot_id=? AND contact_key=?")
+            .run(botId, key);
+        if (!stopped && !start) {
+          await routeTelegramEvent(this.repo, bot, update);
+          return;
+        }
         const session: Session = {
           chatId: message.chat.id,
           firstName: message.from?.first_name ?? "",
@@ -65,6 +100,9 @@ export class LocalEngine {
           waiting: false,
           tags: previous?.tags ?? [],
           stopped,
+          variables: previous?.variables ?? {},
+          telegramUpdate: JSON.parse(JSON.stringify(update)),
+          eventVariables: telegramEventContext(update)?.vars,
         };
         await this.repo.db
           .prepare(
@@ -73,38 +111,52 @@ export class LocalEngine {
           .run(key);
         await this.repo.putSession(key, botId, session);
         await this.repo.queue(botId, key, session);
-      } else if (
-        callback?.message?.chat.type === "private" &&
-        callback.from.id === callback.message.chat.id &&
-        callback.data
-      ) {
+      } else if (callback?.message?.chat && callback.data) {
         const ticket = await this.repo.readTicket(callback.data);
-        const contactKey = this.repo.sessionKey(
-          botId,
-          callback.message.chat.id,
-        );
+        const contactKey = this.repo.sessionKey(botId, callback.from.id);
         const key = ticket?.sessionId ?? contactKey;
         const session = await this.repo.session(key);
         const contact =
           key === contactKey ? session : await this.repo.session(contactKey);
+        const event = Boolean(
+          session?.eventExecution &&
+          session.eventVariables?.user_id === callback.from.id,
+        );
         if (
           !ticket ||
           !session ||
-          !contact ||
-          contact.stopped ||
+          (!contact && !event) ||
+          contact?.stopped ||
+          (!event && callback.from.id !== callback.message.chat.id) ||
           session.chatId !== callback.message.chat.id ||
-          (key !== contactKey && session.contactKey !== contactKey) ||
+          (key !== contactKey && session.contactKey !== contactKey && !event) ||
           session.stopped ||
           !session.waiting ||
           ticket.sessionId !== key ||
           ticket.runId !== session.runId ||
           ticket.nodeId !== session.nodeId
-        )
+        ) {
+          customCallback = await routeTelegramEvent(this.repo, bot, update);
           return;
+        }
         const flow = (await this.repo.publication(session.flowId))!.flow;
         session.nodeId =
           nextBlock(flow, ticket.nodeId, ticket.handle)?.id ?? null;
         session.waiting = false;
+        session.telegramUpdate = JSON.parse(JSON.stringify(update));
+        const eventVars = telegramEventContext(update)?.vars;
+        session.eventVariables = {
+          ...session.eventVariables,
+          ...eventVars,
+          business_connection_id:
+            eventVars?.business_connection_id ??
+            session.eventVariables?.business_connection_id ??
+            null,
+          message_thread_id:
+            eventVars?.message_thread_id ??
+            session.eventVariables?.message_thread_id ??
+            null,
+        };
         session.step++;
         await this.repo.putSession(key, botId, session);
         await this.repo.queue(botId, key, session);
@@ -112,9 +164,80 @@ export class LocalEngine {
           .prepare("DELETE FROM tickets WHERE id=?")
           .run(callback.data);
         callbackText = "";
+      } else {
+        customCallback = await routeTelegramEvent(this.repo, bot, update);
+        const inline = update.inline_query as
+          | {
+              id: string;
+              query: string;
+              from: { id: number; first_name?: string; username?: string };
+            }
+          | undefined;
+        const checkout = update.pre_checkout_query as
+          | {
+              id: string;
+              invoice_payload: string;
+              currency: string;
+              total_amount: number;
+            }
+          | undefined;
+        if (!customCallback && checkout)
+          checkoutAnswer = {
+            id: checkout.id,
+            ok: await validCodeCheckout(this.repo, botId, checkout),
+          };
+        if (!customCallback && inline) {
+          const project = await readCodeProject(
+            this.repo,
+            await codeProjectScope(this.repo, botId),
+          );
+          if (project.inline_bot)
+            inlineAnswer = {
+              id: inline.id,
+              results: inlineBotResults(project.inline_bot, inline.query, {
+                ...project,
+                name: inline.from.first_name ?? "",
+                username: inline.from.username ?? "",
+              }),
+            };
+        }
       }
     });
-    if (callbackId) {
+    if (inlineAnswer) {
+      const answer = inlineAnswer as { id: string; results: unknown[] };
+      try {
+        await (
+          await this.apiFor(botId)
+        ).call("answerInlineQuery", {
+          inline_query_id: answer.id,
+          results: answer.results,
+          cache_time: 0,
+          is_personal: true,
+        });
+      } catch {}
+    }
+    if (checkoutAnswer) {
+      const answer = checkoutAnswer as { id: string; ok: boolean };
+      try {
+        await (
+          await this.apiFor(botId)
+        ).call(
+          "answerPreCheckoutQuery",
+          {
+            pre_checkout_query_id: answer.id,
+            ok: answer.ok,
+            ...(answer.ok
+              ? {}
+              : {
+                  error_message:
+                    "Не удалось подтвердить счёт. Обратитесь к продавцу.",
+                }),
+          },
+          5000,
+        );
+      } catch {}
+    }
+    if (callbackId && accepted && !customCallback) {
       try {
         await (
           await this.apiFor(botId)
@@ -157,11 +280,11 @@ export class LocalEngine {
           .run(job.id);
         return;
       }
-      updated.tags = [...new Set([...current.tags, ...updated.tags])];
+      const subject = Number(session.eventVariables?.user_id ?? session.chatId);
+      updated.tags = await contactCodeLabels(this.repo, job.bot_id, subject);
       if (session.contactKey) {
         const contact = await this.repo.session(session.contactKey);
         if (contact) {
-          updated.tags = [...new Set([...contact.tags, ...updated.tags])];
           contact.tags = updated.tags;
           await this.repo.putSession(session.contactKey, job.bot_id, contact);
         }
@@ -184,7 +307,7 @@ export class LocalEngine {
       const handled = { handled: true as const };
       const job = (await this.repo.db
         .prepare(
-          "SELECT jobs.* FROM jobs JOIN bots ON bots.id=jobs.bot_id LEFT JOIN broadcast_deliveries d ON d.job_id=jobs.id WHERE jobs.state='pending' AND due<=? AND bots.enabled=1 AND bots.cooldown<=? ORDER BY CASE WHEN d.job_id IS NULL THEN 0 ELSE 1 END,due,jobs.id LIMIT 1",
+          "SELECT jobs.* FROM jobs JOIN bots ON bots.id=jobs.bot_id LEFT JOIN broadcast_deliveries d ON d.job_id=jobs.id LEFT JOIN code_urgent_jobs u ON u.job_id=jobs.id WHERE jobs.state='pending' AND due<=? AND bots.enabled=1 AND bots.cooldown<=? ORDER BY CASE WHEN u.job_id IS NOT NULL THEN -1 WHEN d.job_id IS NULL THEN 0 ELSE 1 END,due,jobs.id LIMIT 1",
         )
         .get(now, now)) as Job | undefined;
       if (!job) return null;
@@ -222,6 +345,48 @@ export class LocalEngine {
         session.tags = contact.tags;
       }
       const flow = (await this.repo.publication(job.flow_id))?.flow;
+      const subject =
+        typeof session.eventVariables?.user_id === "number"
+          ? session.eventVariables.user_id
+          : session.chatId;
+      const subjectKey = this.repo.sessionKey(job.bot_id, subject);
+      const personalContact = session.eventExecution
+        ? await this.repo.session(subjectKey)
+        : session;
+      if (session.eventExecution && personalContact?.stopped) {
+        await this.repo.db
+          .prepare("UPDATE jobs SET state='cancelled' WHERE id=?")
+          .run(job.id);
+        return handled;
+      }
+      await migrateContactLabels(
+        this.repo,
+        job,
+        subject,
+        personalContact?.tags ?? session.tags,
+      );
+      session.tags = await contactCodeLabels(this.repo, job.bot_id, subject);
+      const pause = await this.repo.db
+        .prepare(
+          "SELECT until_at FROM code_pauses WHERE bot_id=? AND contact_key=?",
+        )
+        .get(job.bot_id, subjectKey);
+      if (pause?.until_at > now && job.node_id !== "__stop__") {
+        await this.repo.db
+          .prepare("UPDATE jobs SET due=? WHERE id=?")
+          .run(pause.until_at, job.id);
+        return handled;
+      }
+      const vars = await this.repo.db
+        .prepare(
+          "SELECT payload FROM code_contacts WHERE bot_id=? AND contact_key=?",
+        )
+        .get(job.bot_id, subjectKey);
+      if (vars)
+        session.variables = this.repo.decode(
+          vars.payload,
+          `code-contact:${job.bot_id}:${subjectKey}`,
+        );
       const node = flow?.nodes.find((n) => n.id === job.node_id);
       if ((!node && job.node_id !== "__stop__") || session.step > 64) {
         await this.repo.db
@@ -230,10 +395,10 @@ export class LocalEngine {
         return handled;
       }
       const sends = node?.kind === "message" || job.node_id === "__stop__";
-      if (sends) {
+      if (sends && !node?.code) {
         const available = await this.repo.reserve(
           job.bot_id,
-          session.contactKey ?? job.session_id,
+          this.repo.sessionKey(job.bot_id, session.chatId),
           now,
         );
         if (available > now) {
@@ -255,14 +420,44 @@ export class LocalEngine {
     if (prepared.handled) return true;
     const { job, session, flow, node, sends } = prepared;
     try {
+      if (
+        node?.code &&
+        !(await executeJobCode(
+          this.repo,
+          job,
+          session,
+          node.code,
+          this.apiFor,
+          this.mediaStore,
+        ))
+      )
+        return true;
       if (sends) {
+        if (node?.code) {
+          const due = await this.repo.reserve(
+            job.bot_id,
+            this.repo.sessionKey(job.bot_id, session.chatId),
+            Date.now(),
+          );
+          if (due > Date.now()) {
+            await this.repo.db
+              .prepare("UPDATE jobs SET state='pending',due=? WHERE id=?")
+              .run(due, job.id);
+            return true;
+          }
+        }
+        const messageVariables = sessionCodeVariables(
+          session,
+          Date.now(),
+          await readCodeProject(
+            this.repo,
+            await codeProjectScope(this.repo, job.bot_id),
+          ),
+        );
         const text =
           job.node_id === "__stop__"
             ? "Вы отписались от сообщений. Чтобы начать снова, отправьте /start."
-            : renderMessageText(node!.text, node!.textFormat, {
-                first_name: session.firstName,
-                username: session.username,
-              });
+            : renderMessageText(node!.text, node!.textFormat, messageVariables);
         const content = parseTelegramText(text, node?.textFormat);
         if (content.error) throw new TelegramError(400, content.error);
         if (content.text.length > (node?.attachment ? 1024 : 4096))
@@ -270,26 +465,71 @@ export class LocalEngine {
             400,
             "Сообщение после подстановки переменных слишком длинное.",
           );
+        if (
+          node?.code &&
+          !text.trim() &&
+          !node.attachment &&
+          !node.buttons.length
+        ) {
+          await this.finish(
+            job,
+            session,
+            nextBlock(flow!, node.id)?.id ?? null,
+          );
+          return true;
+        }
         const keyboard = await Promise.all(
-          (node?.buttons ?? []).map(async (button) => [
-            {
-              text: button.label,
-              ...(button.style ? { style: button.style } : {}),
-              ...(button.action === "url"
-                ? { url: button.url!.trim() }
-                : {
-                    callback_data: await this.repo.ticket({
-                      sessionId: job.session_id,
-                      runId: session.runId,
-                      nodeId: node!.id,
-                      handle: button.id,
+          (node?.buttons ?? []).map(async (button) => {
+            const label = renderMessageText(
+              button.label,
+              "plain",
+              messageVariables,
+            );
+            const url =
+              button.action === "url"
+                ? renderMessageText(
+                    button.url!.trim(),
+                    "plain",
+                    messageVariables,
+                  )
+                : null;
+            if (!label.trim() || label.length > 64)
+              throw new CodeError(
+                "Подпись кнопки после подстановки должна содержать от 1 до 64 символов",
+              );
+            if (url !== null && (!isTelegramUrl(url) || url.length > 2048))
+              throw new CodeError(
+                "Ссылка кнопки после подстановки недопустима",
+              );
+            return [
+              {
+                text: label,
+                ...(button.style ? { style: button.style } : {}),
+                ...(button.action === "url"
+                  ? { url }
+                  : {
+                      callback_data: await this.repo.ticket({
+                        sessionId: job.session_id,
+                        runId: session.runId,
+                        nodeId: node!.id,
+                        handle: button.id,
+                      }),
                     }),
-                  }),
-            },
-          ]),
+              },
+            ];
+          }),
         );
         const params: Record<string, unknown> = {
           chat_id: session.chatId,
+          ...(session.eventVariables?.business_connection_id
+            ? {
+                business_connection_id:
+                  session.eventVariables.business_connection_id,
+              }
+            : {}),
+          ...(session.eventVariables?.message_thread_id
+            ? { message_thread_id: session.eventVariables.message_thread_id }
+            : {}),
           ...(node?.textFormat === "html" ? { parse_mode: "HTML" } : {}),
           ...(keyboard?.length
             ? { reply_markup: { inline_keyboard: keyboard } }
@@ -353,6 +593,14 @@ export class LocalEngine {
               upload,
             )
           : await api.call<Record<string, any>>(method, params);
+        if (typeof sent?.message_id === "number")
+          session.lastMessageId = sent.message_id;
+        await rememberTelegramMessage(
+          this.repo,
+          job.bot_id,
+          session.chatId,
+          sent,
+        );
         if (upload && node?.attachment?.mediaId) {
           const value =
             node.attachment.kind === "image"
@@ -391,7 +639,25 @@ export class LocalEngine {
           waitsForButton,
         );
       } else if (node!.kind === "action") {
-        session.tags = [...new Set([...session.tags, node!.tag])];
+        await this.repo.transaction(async () => {
+          const subject = Number(
+            session.eventVariables?.user_id ?? session.chatId,
+          );
+          await codeDataEffect(
+            this.repo,
+            job,
+            "create_label_if_not_exist",
+            [node!.tag],
+            subject,
+          );
+          await codeDataEffect(
+            this.repo,
+            job,
+            "add_label",
+            [node!.tag],
+            subject,
+          );
+        });
         await this.finish(job, session, nextBlock(flow!, node!.id)?.id ?? null);
       } else if (node!.kind === "condition")
         await this.finish(
@@ -414,13 +680,21 @@ export class LocalEngine {
       const apiError =
         error instanceof TelegramError
           ? error
-          : error instanceof MediaError
+          : error instanceof MediaError || error instanceof CodeError
             ? new TelegramError(400, error.message)
             : new TelegramError(
                 0,
                 "Не удалось подтвердить результат отправки.",
               );
       const retry = apiError.code === 429 && job.attempts < 10;
+      if (!retry)
+        await this.repo.db
+          .prepare("UPDATE code_contacts SET owner_job=NULL WHERE owner_job=?")
+          .run(job.id);
+      if (!retry)
+        await this.repo.db
+          .prepare("UPDATE code_projects SET owner_job=NULL WHERE owner_job=?")
+          .run(job.id);
       if (retry) {
         const due = Date.now() + Math.max(1, apiError.retryAfter) * 1000;
         await this.repo.db
@@ -430,7 +704,7 @@ export class LocalEngine {
           .run(due, job.id);
         await this.repo.db
           .prepare("UPDATE bots SET cooldown=? WHERE id=?")
-          .run(due, job.bot_id);
+          .run(due, apiError.context?.botId ?? job.bot_id);
       } else
         await this.repo.db
           .prepare("UPDATE jobs SET state=? WHERE id=?")
@@ -442,8 +716,16 @@ export class LocalEngine {
         .prepare("UPDATE bots SET last_error=? WHERE id=?")
         .run(apiError.message, job.bot_id);
       if (apiError.code === 401 || apiError.code === 409)
-        await this.repo.pause(job.bot_id, apiError.message);
-      if (apiError.code === 403) {
+        await this.repo.pause(
+          apiError.context?.botId ?? job.bot_id,
+          apiError.message,
+        );
+      if (
+        apiError.code === 403 &&
+        (apiError.context
+          ? apiError.context.privateDelivery
+          : !session.eventExecution && session.chatId > 0)
+      ) {
         await this.repo.transaction(async () => {
           for (const key of new Set([
             job.session_id,

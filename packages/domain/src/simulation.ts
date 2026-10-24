@@ -7,6 +7,8 @@ import {
 } from "./index";
 import { renderMessageText, type TextFormat } from "./telegram-text";
 import { findStartBlock, parseStartTriggers } from "./start-triggers";
+import { executeCode, CodeError, type CodeVariables } from "./code";
+import { createCodeFunctions, codeDateVariables } from "./code-functions";
 
 export type SimulationEntry = {
   type: "message" | "system" | "user";
@@ -22,6 +24,7 @@ export type Simulation = {
   tags: string[];
   steps: number;
   ended: boolean;
+  variables?: CodeVariables;
 };
 
 function walk(
@@ -35,59 +38,116 @@ function walk(
     entries: [...previous.entries],
     tags: [...previous.tags],
     waiting: null,
+    variables: structuredClone(previous.variables ?? {}),
   };
   let node = flow.nodes.find((item) => item.id === nodeId);
   let budget = 0;
-  while (node && state.steps < 100 && budget < 40) {
-    state.steps++;
-    budget++;
-    if (node.kind === "message") {
-      state.entries.push({
-        type: "message",
-        nodeId: node.id,
-        attachment: node.attachment,
-        textFormat: node.textFormat,
-        buttons: node.buttons,
-        text: renderMessageText(node.text, node.textFormat, {
-          first_name: "Александр",
-          username: "alex_demo",
-        }),
-      });
-      if (transitionButtons(node).length) {
-        state.waiting = { nodeId: node.id, kind: "buttons" };
-        return state;
+  try {
+    while (node && state.steps < 100 && budget < 40) {
+      state.steps++;
+      budget++;
+      if (node.code?.trim()) {
+        try {
+          state.variables = executeCode(node.code, state.variables, {
+            functions: createCodeFunctions(),
+            defaults: {
+              name: "Александр",
+              first_name: "Александр",
+              username: "alex_demo",
+            },
+            builtins: {
+              platform_id: 123,
+              client_id: 123,
+              ...codeDateVariables(),
+            },
+            external: (name) => {
+              throw new CodeError(
+                `«${name}»: для внешней функции нужен запуск в Telegram. Локальный тест не отправляет запросы.`,
+              );
+            },
+          });
+        } catch (error) {
+          state.ended = true;
+          state.entries.push({
+            type: "system",
+            nodeId: node.id,
+            text: error instanceof Error ? error.message : "Ошибка Кода",
+          });
+          return state;
+        }
       }
-    } else if (node.kind === "delay") {
-      state.entries.push({
-        type: "system",
-        nodeId: node.id,
-        text: `Пауза ${formatDelay(node)}`,
-      });
-      state.waiting = { nodeId: node.id, kind: "delay" };
-      return state;
-    } else if (node.kind === "action") {
-      if (!state.tags.includes(node.tag)) state.tags.push(node.tag);
-      state.entries.push({
-        type: "system",
-        nodeId: node.id,
-        text: `Добавлена метка: ${node.tag}`,
-      });
-    } else if (node.kind === "condition") {
-      const passed = state.tags.includes(node.tag);
-      state.entries.push({
-        type: "system",
-        nodeId: node.id,
-        text: `«${node.tag}»: ${passed ? "есть" : "нет"} → ${passed ? "Да" : "Нет"}`,
-      });
-      node = nextBlock(flow, node.id, passed ? "yes" : "no");
-      continue;
-    } else
-      state.entries.push({
-        type: "system",
-        nodeId: node.id,
-        text: `Старт по условию ${startInput ?? parseStartTriggers(node.text)[0] ?? ""}`,
-      });
-    node = nextBlock(flow, node.id);
+      if (node.kind === "message") {
+        state.entries.push({
+          type: "message",
+          nodeId: node.id,
+          attachment: node.attachment,
+          textFormat: node.textFormat,
+          buttons: node.buttons.map((button) => ({
+            ...button,
+            label: renderMessageText(button.label, "plain", {
+              name: "Александр",
+              ...state.variables,
+            }),
+            ...(button.url
+              ? {
+                  url: renderMessageText(
+                    button.url,
+                    "plain",
+                    state.variables ?? {},
+                  ),
+                }
+              : {}),
+          })),
+          text: renderMessageText(node.text, node.textFormat, {
+            name: "Александр",
+            username: "alex_demo",
+            ...state.variables,
+          }),
+        });
+        if (transitionButtons(node).length) {
+          state.waiting = { nodeId: node.id, kind: "buttons" };
+          return state;
+        }
+      } else if (node.kind === "delay") {
+        state.entries.push({
+          type: "system",
+          nodeId: node.id,
+          text: `Пауза ${formatDelay(node)}`,
+        });
+        state.waiting = { nodeId: node.id, kind: "delay" };
+        return state;
+      } else if (node.kind === "action") {
+        if (!state.tags.includes(node.tag)) state.tags.push(node.tag);
+        state.entries.push({
+          type: "system",
+          nodeId: node.id,
+          text: `Добавлена метка: ${node.tag}`,
+        });
+      } else if (node.kind === "condition") {
+        const passed = state.tags.includes(node.tag);
+        state.entries.push({
+          type: "system",
+          nodeId: node.id,
+          text: `«${node.tag}»: ${passed ? "есть" : "нет"} → ${passed ? "Да" : "Нет"}`,
+        });
+        node = nextBlock(flow, node.id, passed ? "yes" : "no");
+        continue;
+      } else
+        state.entries.push({
+          type: "system",
+          nodeId: node.id,
+          text: `Старт по условию ${startInput ?? parseStartTriggers(node.text)[0] ?? ""}`,
+        });
+      node = nextBlock(flow, node.id);
+    }
+  } catch (error) {
+    state.ended = true;
+    state.entries.push({
+      type: "system",
+      nodeId: node?.id,
+      text: error instanceof Error ? error.message : "Ошибка Кода",
+    });
+    return state;
   }
   state.ended = true;
   state.entries.push({

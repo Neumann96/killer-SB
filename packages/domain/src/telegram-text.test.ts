@@ -85,6 +85,51 @@ describe("Telegram HTML", () => {
     );
     expect(parseTelegramText("<b>literal</b>").text).toBe("<b>literal</b>");
   });
+  it("supports canonical name, old hash marker and computed Code variables", () => {
+    expect(
+      renderMessageText(
+        "#{name} #{first_name} {first_name} #{price * 2}",
+        "html",
+        { name: "<Аня>", price: 15 },
+      ),
+    ).toBe("&lt;Аня&gt; &lt;Аня&gt; &lt;Аня&gt; 30");
+    expect(renderMessageText("#{name}", undefined, { first_name: "Аня" })).toBe(
+      "Аня",
+    );
+    expect(() =>
+      renderMessageText("#{x; dangerous()}", undefined, {}),
+    ).toThrow();
+    expect(
+      renderMessageText(
+        '#{round(#{price} / 2, 2)} #{md5("#{name}")}',
+        undefined,
+        { price: 15, name: "Hello world" },
+      ),
+    ).toBe("7.5 3e25960a79dbc69b674cd4ec67a72c62");
+    expect(
+      renderMessageText("Привет, #{name}", undefined, {
+        name: "#{dangerous()}",
+      }),
+    ).toBe("Привет, #{dangerous()}");
+    expect(
+      renderMessageText("#{q#{test#{i}}}", undefined, {
+        i: 1,
+        test1: "A",
+        qA: "готово",
+      }),
+    ).toBe("готово");
+    expect(
+      renderMessageText('#{concat("Ответ: #{q#{i}}", "!")}', undefined, {
+        i: 2,
+        q2: "данные",
+      }),
+    ).toBe("Ответ: данные!");
+    expect(
+      renderMessageText('#{concat("#{name}", "!")}', undefined, {
+        name: '"); dangerous(); ("',
+      }),
+    ).toBe('"); dangerous(); ("!');
+  });
   it("checks rendered lengths and allows tags beyond the caption/message character limit", () => {
     const flow = scenario();
     const node = flow.nodes[1];

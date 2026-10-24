@@ -8,6 +8,7 @@ export type TelegramUpload = {
   body: AsyncIterable<Uint8Array>;
 };
 export class TelegramError extends Error {
+  context?: { botId: string; privateDelivery: boolean };
   constructor(
     public code: number,
     message: string,
@@ -23,6 +24,7 @@ export type BotIdentity = {
   username: string;
 };
 export type TelegramUpdate = {
+  [key: string]: unknown;
   update_id: number;
   message?: {
     message_id: number;
@@ -61,22 +63,43 @@ export class TelegramClient {
     field: string,
     file: TelegramUpload,
   ): Promise<T> {
+    return this.uploadFiles<T>(method, params, { [field]: file });
+  }
+  async uploadFiles<T>(
+    method: string,
+    params: Record<string, unknown>,
+    files: Record<string, TelegramUpload>,
+  ): Promise<T> {
     const boundary = `flowbot-${randomUUID()}`;
-    if (!/^[a-z_]+$/.test(field)) throw new Error("Invalid upload field");
-    const filename = file.name.replace(/["\\\r\n]/g, "_");
+    if (Object.keys(files).length > 10)
+      throw new Error("Too many upload files");
     let fields = "";
     for (const [name, value] of Object.entries(params)) {
-      if (value === undefined || name === field) continue;
-      if (!/^[a-z_]+$/.test(name)) throw new Error("Invalid Telegram field");
+      if (value === undefined || Object.hasOwn(files, name)) continue;
+      if (!/^[a-z_][a-z_0-9]*$/.test(name))
+        throw new Error("Invalid Telegram field");
       fields += `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${typeof value === "object" ? JSON.stringify(value) : String(value)}\r\n`;
     }
-    const head = Buffer.from(
-      `${fields}--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\nContent-Type: ${file.mimeType}\r\n\r\n`,
-    );
-    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    const head = Buffer.from(fields);
+    const parts = Object.entries(files).map(([field, file]) => {
+      if (!/^[a-z_][a-z_0-9]*$/.test(field))
+        throw new Error("Invalid upload field");
+      const filename = file.name.replace(/["\\\r\n]/g, "_");
+      return {
+        file,
+        header: Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="${field}"; filename="${filename}"\r\nContent-Type: ${file.mimeType}\r\n\r\n`,
+        ),
+      };
+    });
+    const tail = Buffer.from(`--${boundary}--\r\n`);
     async function* body() {
       yield head;
-      yield* file.body;
+      for (const part of parts) {
+        yield part.header;
+        yield* part.file.body;
+        yield Buffer.from("\r\n");
+      }
       yield tail;
     }
     const stream = Readable.from(body());
@@ -85,7 +108,14 @@ export class TelegramClient {
       duplex: "half",
       headers: {
         "Content-Type": `multipart/form-data; boundary=${boundary}`,
-        "Content-Length": String(head.length + file.size + tail.length),
+        "Content-Length": String(
+          head.length +
+            parts.reduce(
+              (sum, p) => sum + p.header.length + p.file.size + 2,
+              0,
+            ) +
+            tail.length,
+        ),
       },
       body: stream as unknown as BodyInit,
       signal: AbortSignal.timeout(90000),

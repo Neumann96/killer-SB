@@ -350,6 +350,12 @@
   color: transparent;
 }
 
+.code-reference { overflow-wrap: anywhere; }
+.code-reference pre { overflow-x: auto; padding: 10px; background: #f6f7fa; border-radius: 6px; font: 12px/1.7 Consolas, monospace; }
+.code-reference details { margin-top: 10px; }
+.code-reference details p { margin-block: 6px; }
+.code-reference code { font-size: 12px; }
+
 .code-input {
   display: grid;
   overflow: hidden;

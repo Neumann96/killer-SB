@@ -1,3 +1,22 @@
+export const codeSchema = `
+CREATE TABLE IF NOT EXISTS code_executions(job_id TEXT PRIMARY KEY,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS code_contacts(bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,payload TEXT NOT NULL,owner_job TEXT,PRIMARY KEY(bot_id,contact_key));
+CREATE TABLE IF NOT EXISTS event_sessions(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS code_collections(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,kind TEXT NOT NULL,name_key TEXT NOT NULL,payload TEXT NOT NULL,UNIQUE(project_id,kind,name_key));
+CREATE TABLE IF NOT EXISTS code_memberships(collection_id TEXT NOT NULL,bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(collection_id,bot_id,contact_key));
+CREATE INDEX IF NOT EXISTS code_memberships_contact ON code_memberships(bot_id,contact_key,collection_id);
+CREATE TABLE IF NOT EXISTS code_links(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,expires_at INTEGER,one_shot INTEGER NOT NULL,used_at INTEGER,disabled INTEGER NOT NULL DEFAULT 0,payload TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS code_links_contact ON code_links(bot_id,contact_key);
+CREATE TABLE IF NOT EXISTS code_pauses(bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,until_at INTEGER NOT NULL,PRIMARY KEY(bot_id,contact_key));
+CREATE TABLE IF NOT EXISTS telegram_message_history(bot_id TEXT NOT NULL,chat_key TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(bot_id,chat_key));
+CREATE TABLE IF NOT EXISTS code_projects(project_id TEXT PRIMARY KEY,payload TEXT NOT NULL,owner_job TEXT);
+CREATE TABLE IF NOT EXISTS code_artifacts(cache_key TEXT PRIMARY KEY,token_key TEXT UNIQUE NOT NULL,project_id TEXT NOT NULL,media_id TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_invoices(id TEXT PRIMARY KEY,bot_id TEXT NOT NULL,payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS code_tag_migrations(bot_id TEXT NOT NULL,contact_key TEXT NOT NULL,PRIMARY KEY(bot_id,contact_key));
+CREATE TABLE IF NOT EXISTS telegram_poll_context(bot_id TEXT NOT NULL,poll_key TEXT NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(bot_id,poll_key));
+CREATE TABLE IF NOT EXISTS code_urgent_jobs(job_id TEXT PRIMARY KEY);
+`;
+
 export const broadcastSchema = `
 CREATE TABLE IF NOT EXISTS broadcasts(id TEXT PRIMARY KEY,project_id TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,state TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,scheduled_at INTEGER,payload TEXT NOT NULL,deleted_at INTEGER);
 CREATE INDEX IF NOT EXISTS broadcasts_project_recent ON broadcasts(project_id,created_at,id);

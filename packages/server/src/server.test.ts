@@ -139,7 +139,7 @@ describe("durable Telegram path", () => {
       expect(messages).toHaveLength(index + 1);
       expect(messages.at(-1)?.body.text).toBe(
         index === 0 || index === 4
-          ? flow.nodes[1].text.replaceAll("{first_name}", "Алексей")
+          ? flow.nodes[1].text.replaceAll("#{name}", "Алексей")
           : "Промо-ветка",
       );
     }

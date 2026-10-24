@@ -3,6 +3,10 @@
 import { useRef } from "react";
 import type { Block } from "@killer-sb/domain";
 import { useEditor } from "@/lib/editor-store";
+import { validateCode } from "@killer-sb/domain/code";
+import { codeFunctionHelp } from "@killer-sb/domain/code-functions";
+import { telegramFunctionDefinitions } from "@killer-sb/domain/telegram-functions";
+import { nativeFunctionHelp } from "@killer-sb/domain/code-native-functions";
 
 export function CodeEditor({ block }: { block: Block }) {
   const update = useEditor((state) => state.updateBlock);
@@ -10,6 +14,7 @@ export function CodeEditor({ block }: { block: Block }) {
   const gutter = useRef<HTMLPreElement>(null);
   const code = block.code ?? "";
   const lines = code.split("\n").length;
+  const error = code.trim() ? validateCode(code) : null;
   return (
     <>
       <div
@@ -63,8 +68,66 @@ export function CodeEditor({ block }: { block: Block }) {
         />
       </div>
       <p className="editor-help" id="message-code-help">
-        Код сохраняется. Выполнение функций пока не подключено.
+        Код выполняется перед сообщением. Переменные вставляются как {"#{name}"}
+        .
       </p>
+      {error && (
+        <p className="editor-help" role="status">
+          {error}
+        </p>
+      )}
+      <details className="editor-help code-reference">
+        <summary>Функции и примеры</summary>
+        <pre>
+          {
+            'total = round(1500 * 0.9, 2)\nif (total > 1000) {\n  discount = "10%"\n}\n\n/* В сообщении: #{name}, к оплате #{total} */'
+          }
+        </pre>
+        <p>
+          Переменные сохраняются для следующего блока. Часовой пояс: UTC;
+          задайте timezone = &quot;Europe/Berlin&quot; или другой IANA-пояс.
+          Локальный тест выполняет расчёты; внешние функции проверяются при
+          запуске бота.
+        </p>
+        {[
+          ...new Set(
+            [...codeFunctionHelp, ...nativeFunctionHelp].map((f) => f.group),
+          ),
+        ].map((group) => (
+          <details key={group}>
+            <summary>{group}</summary>
+            {[...codeFunctionHelp, ...nativeFunctionHelp]
+              .filter((f) => f.group === group)
+              .map((f) => (
+                <p key={f.name}>
+                  <code>{f.signature}</code>
+                </p>
+              ))}
+          </details>
+        ))}
+        <details>
+          <summary>Telegram API</summary>
+          <p>
+            Вызовы используют подключённого бота. Права на канал и настройки
+            BotFather проверяет Telegram. Ответ доступен как
+            answer[&quot;result&quot;].
+          </p>
+          <p>
+            Дополнительные методы принимают словарь параметров Telegram:{" "}
+            <code>{'tg_api("getChat", {"chat_id": platform_id})'}</code>.
+            События задаются в условии старта, например{" "}
+            <code>event:chat_join_request</code> или <code>callback:buy</code>;
+            исходный объект доступен в <code>tg_request</code>.
+          </p>
+          {telegramFunctionDefinitions.map((f) => (
+            <p key={f.name}>
+              <code>
+                {f.name}({f.args.join(", ")})
+              </code>
+            </p>
+          ))}
+        </details>
+      </details>
     </>
   );
 }

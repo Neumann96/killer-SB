@@ -164,8 +164,8 @@ export function MessageEditor({ block }: { block: Block }) {
           <button
             type="button"
             onMouseDown={(event) => event.preventDefault()}
-            disabled={block.text.length + 12 > rawLimit}
-            onClick={() => insert("{first_name}")}
+            disabled={block.text.length + 7 > rawLimit}
+            onClick={() => insert("#{name}")}
           >
             <Type size={13} />
             Вставить имя

@@ -109,6 +109,17 @@ describe("publication boundary", () => {
 });
 
 describe("local simulation", () => {
+  it("keeps computed names and variables in message and button previews", () => {
+    const flow = structuredClone(demoFlow);
+    flow.nodes[1].code = 'name="Мария"\ntotal=9';
+    flow.nodes[1].text = "#{name}: #{total}";
+    flow.nodes[1].buttons[0].label = "Продолжить #{total}";
+    const result = startSimulation(flow);
+    const entry = result.entries.find((e) => e.nodeId === flow.nodes[1].id);
+    expect(entry?.text).toBe("Мария: 9");
+    expect(entry?.buttons?.[0].label).toBe("Продолжить 9");
+    expect(result.variables?.name).toBe("Мария");
+  });
   it("pauses at buttons and delay, then applies the tag once", () => {
     const first = startSimulation(demoFlow);
     expect(first.waiting).toEqual({ nodeId: "welcome", kind: "buttons" });

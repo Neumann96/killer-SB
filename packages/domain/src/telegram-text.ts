@@ -1,5 +1,7 @@
 // Telegram message HTML is a small markup language, not arbitrary browser HTML.
 // Parse once for validation, character counts and safe React previews.
+import { type CodeVariables, type CodeOptions } from "./code";
+import { renderCodeTemplate, readCodeMarker } from "./code-template";
 export type TextFormat = "plain" | "html";
 export type TelegramTextNode =
   | string
@@ -29,15 +31,39 @@ export function escapeTelegramHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 }
+/** Templates are checked structurally here, then as a complete URL after rendering. */
+export function isTelegramUrlTemplate(value: string): boolean {
+  if (!value.includes("#{")) return isTelegramUrl(value);
+  try {
+    let sample = "",
+      cursor = 0;
+    for (
+      let start = value.indexOf("#{");
+      start >= 0;
+      start = value.indexOf("#{", cursor)
+    ) {
+      const marker = readCodeMarker(value, start);
+      if (!marker.body.trim()) return false;
+      if (start === 0 && marker.end === value.length) return true;
+      sample += value.slice(cursor, start) + "flowbot.example";
+      cursor = marker.end;
+    }
+    return isTelegramUrl(sample + value.slice(cursor));
+  } catch {
+    return false;
+  }
+}
 export function renderMessageText(
   text: string,
   format: TextFormat | undefined,
-  variables: { first_name: string; username: string },
+  variables: CodeVariables,
+  options: CodeOptions = {},
 ): string {
-  return text.replace(
-    /\{(first_name|username)\}/g,
-    (_, name: keyof typeof variables) =>
-      format === "html" ? escapeTelegramHtml(variables[name]) : variables[name],
+  return renderCodeTemplate(
+    text,
+    variables,
+    options,
+    format === "html" ? escapeTelegramHtml : (value) => value,
   );
 }
 function decode(value: string): string {
@@ -156,7 +182,7 @@ export function parseTelegramText(
         );
       if (
         Object.values(attributes).some((value) =>
-          /\{(?:first_name|username)\}/.test(value),
+          /#\{|\{(?:first_name|username)\}/.test(value),
         )
       )
         throw Error(

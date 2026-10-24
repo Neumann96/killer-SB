@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { isTelegramUrl, parseTelegramText } from "./telegram-text";
+import { isTelegramUrlTemplate, parseTelegramText } from "./telegram-text";
+import { validateCode } from "./code";
 import {
   normalizeStartInput,
   parseStartTriggers,
@@ -249,7 +250,7 @@ export const demoFlow: Flow = {
     {
       ...createBlock("message", "welcome", { x: 270, y: 135 }),
       title: "Первое знакомство",
-      text: "Привет, {first_name}!\n\nЗдорово, что ты с нами. Здесь поможем выбрать подходящий формат обучения.\n\nС чего начнём?",
+      text: "Привет, #{name}!\n\nЗдорово, что ты с нами. Здесь поможем выбрать подходящий формат обучения.\n\nС чего начнём?",
       buttons: [
         { id: "courses", label: "Посмотреть программы" },
         { id: "price", label: "Узнать стоимость" },
@@ -342,6 +343,10 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
         message: "Повторяется идентификатор блока.",
       });
     ids.add(node.id);
+    if (node.code?.trim()) {
+      const error = validateCode(node.code);
+      if (error) issues.push({ nodeId: node.id, message: error });
+    }
     if (!node.title.trim())
       issues.push({ nodeId: node.id, message: "Укажите название блока." });
     const content = parseTelegramText(
@@ -360,7 +365,7 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
           nodeId: node.id,
           message: `«${node.title}»: максимум ${limit} символов после форматирования${node.attachment ? " в подписи вложения" : " в сообщении"}.`,
         });
-      if (!content.text.trim() && !node.attachment?.url)
+      if (!content.text.trim() && !node.attachment?.url && !node.code?.trim())
         issues.push({
           nodeId: node.id,
           message: `«${node.title}»: добавьте текст сообщения.`,
@@ -368,7 +373,9 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
     }
     if (
       (node.kind === "start" ||
-        (node.kind === "message" && !node.attachment?.url)) &&
+        (node.kind === "message" &&
+          !node.attachment?.url &&
+          (!node.code?.trim() || node.buttons.length > 0))) &&
       (node.kind === "start"
         ? !parseStartTriggers(node.text).length
         : !node.text.trim())
@@ -423,7 +430,10 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
           message: "Повторяется идентификатор кнопки.",
         });
       buttonIds.add(button.id);
-      if (button.action === "url" && !isTelegramUrl(button.url?.trim() ?? ""))
+      if (
+        button.action === "url" &&
+        !isTelegramUrlTemplate(button.url?.trim() ?? "")
+      )
         issues.push({
           nodeId: node.id,
           message: `«${node.title}»: у кнопки «${button.label}» укажите ссылку http://, https:// или tg://.`,
