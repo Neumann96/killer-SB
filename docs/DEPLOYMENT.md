@@ -1,5 +1,7 @@
 # PostgreSQL и размещение Flowbot
 
+Актуальный release на 2026-10-24: `5aa1aa47a32cb4bdc3053e96529047fd0d277449`, D067 «Код»/Telegram, [ручной run 40077464544](https://github.com/Neumann96/killer-SB/actions/runs/40077464544) success. 239 тестов/21 файл PostgreSQL, типы/build/bundle/package/deploy прошли; public health подтвердил postgres/worker=true/точный SHA, страницы/ресурсы — 200. Добавлена migration 6. Дальнейшая выкладка по-прежнему требует отдельной команды основателя. Точные границы проверок — PROJECT_CONTEXT.md и CODE_TELEGRAM.md.
+
 Состояние 2026-10-22: данные перенесены локально и на VPS. Первый CI-deploy dd053a1 успешен (GitHub run 39803871942). HTTPS, web/worker, вход в pgAdmin и соединение с БД проверены. В браузере на временном QA-проекте прошли сохранение/reload/Ctrl+Z/Ctrl+Shift+Z; этот аккаунт/проект после проверки удалены, исходные данные сохранены. 55 тестов с PG проходят; SQLite — 54 pass / 1 PG-only skip; типы и сборка проходят.
 
 ## Данные и локальная работа
