@@ -3,6 +3,7 @@
   --landing-muted: #626e7d;
   --landing-mint: #0cb994;
   --landing-blue: #2865eb;
+  --navigation-glass-fill: rgb(248 255 254 / 80%);
   --landing-shadow:
     0 9px 24px #172a3b08, 0 3px 7px #172a3b05, inset 0 1px 0 #fff;
   position: relative;
@@ -153,7 +154,7 @@
   inset: 0;
   border-radius: inherit;
   z-index: -2;
-  background: #f8fffe8f;
+  background: var(--navigation-glass-fill);
   -webkit-backdrop-filter: blur(16px) saturate(165%);
   backdrop-filter: blur(16px) saturate(165%);
   overflow: hidden;
@@ -2788,8 +2789,10 @@
     isolation: isolate;
     border: 1px solid #fff9;
     border-radius: 18px;
-    background: transparent;
+    background: var(--navigation-glass-fill);
     box-shadow: 0 13px 25px #27423c16;
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
     animation: content-enter 200ms both;
   }
   .mobileMenu a {
@@ -2799,10 +2802,6 @@
     justify-content: space-between;
     align-items: center;
     border-radius: 9px;
-  }
-  .mobileMenu .navGlass {
-    -webkit-backdrop-filter: blur(18px) saturate(160%);
-    backdrop-filter: blur(18px) saturate(160%);
   }
   .mobileMenu a:hover {
     background: #ffffff38;

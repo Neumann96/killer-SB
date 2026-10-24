@@ -874,7 +874,6 @@ export function Landing() {
           </div>
           {menuOpen && (
             <div className={s.mobileMenu} id="landing-mobile-menu">
-              <div className={s.navGlass} aria-hidden="true" />
               <div className={s.navShine} aria-hidden="true" />
               {navigation.map((link) => (
                 <a
