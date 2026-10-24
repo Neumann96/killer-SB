@@ -45,9 +45,11 @@ describe("publication boundary", () => {
     node.text = "";
     node.attachment = { kind: "video", url: "https://example.com/video.mp4" };
     expect(validateFlow(flow)).toEqual([]);
-    node.text = "x".repeat(1025);
+    node.text = "x".repeat(5000);
+    expect(validateFlow(flow)).toEqual([]);
+    node.text += "x";
     expect(
-      validateFlow(flow).some((issue) => issue.message.includes("1024")),
+      validateFlow(flow).some((issue) => issue.message.includes("5000")),
     ).toBe(true);
     node.text = "";
     node.attachment.url = "file:///private/video.mp4";
