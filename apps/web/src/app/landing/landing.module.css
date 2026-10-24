@@ -209,10 +209,12 @@
   background: #0eb89b;
   pointer-events: none;
   opacity: 0;
+  filter: blur(3px);
   transform: translateY(6px);
   transition:
-    opacity 200ms ease-out,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 420ms ease,
+    filter 520ms ease,
+    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .desktopLinks a:hover,
 .desktopLinks a:focus-visible {
@@ -221,6 +223,7 @@
 .desktopLinks a:hover::after,
 .desktopLinks a:focus-visible::after {
   opacity: 1;
+  filter: blur(0);
   transform: translateY(0);
 }
 .navActions {
@@ -367,13 +370,13 @@
   color: white !important;
   font-size: 13px;
   font-weight: 750;
-  background: linear-gradient(
+  background: repeating-linear-gradient(
     105deg,
     #10ba91 0%,
-    #0cafb1 25%,
-    #2b6df0 50%,
-    #0cafb1 75%,
-    #10ba91 100%
+    #10ba91 12.5%,
+    #2b6df0 25%,
+    #2b6df0 37.5%,
+    #10ba91 50%
   );
   background-size: 200% 100%;
   animation: gradient-flow 5s ease-in-out infinite alternate;
