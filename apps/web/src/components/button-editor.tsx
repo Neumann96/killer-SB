@@ -7,7 +7,7 @@ import {
   type Block,
   type FlowButton,
 } from "@killer-sb/domain";
-import { isTelegramUrl } from "@killer-sb/domain/telegram-text";
+import { isTelegramUrlTemplate } from "@killer-sb/domain/telegram-text";
 import { useEditor } from "@/lib/editor-store";
 import { IconButton } from "./ui";
 
@@ -35,7 +35,7 @@ export function ButtonEditor({
     });
   }
   const isUrl = button.action === "url";
-  const invalid = isUrl && !isTelegramUrl(button.url?.trim() ?? "");
+  const invalid = isUrl && !isTelegramUrlTemplate(button.url?.trim() ?? "");
   return (
     <div className="button-settings">
       <div className="button-editor">
@@ -109,14 +109,21 @@ export function ButtonEditor({
           <input
             id={`button-url-${button.id}`}
             aria-label={`Ссылка кнопки ${index + 1}`}
-            type="url"
-            placeholder="https://example.com"
+            type="text"
+            inputMode="url"
+            spellCheck={false}
+            placeholder="https://example.com или #{ссылка}"
             value={button.url ?? ""}
             maxLength={2048}
             aria-invalid={invalid}
+            aria-describedby={`button-url-hint-${button.id}`}
             onChange={(event) => patch({ url: event.target.value })}
           />
-          {invalid && <small>Укажите адрес http://, https:// или tg://.</small>}
+          <small id={`button-url-hint-${button.id}`} data-invalid={invalid}>
+            {invalid
+              ? "Укажите адрес http://, https://, tg:// или переменную #{ссылка}."
+              : "Можно вставить #{ссылка} целиком или в часть адреса. Задайте значение в «Коде» до отправки сообщения."}
+          </small>
         </div>
       ) : (
         <p className="button-transition-hint">

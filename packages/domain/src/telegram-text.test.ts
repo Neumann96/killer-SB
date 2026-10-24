@@ -15,6 +15,7 @@ import {
 import { continueSimulation, startSimulation } from "./simulation";
 import {
   isTelegramUrl,
+  isTelegramUrlTemplate,
   parseTelegramText,
   renderMessageText,
 } from "./telegram-text";
@@ -149,6 +150,34 @@ describe("Telegram HTML", () => {
   });
 });
 describe("URL and transition buttons", () => {
+  it.each(["#{ссылка}", "https://example.org/pay?id=#{номер}"])(
+    "publishes and simulates a computed URL from preceding Code: %s",
+    (url) => {
+      const flow = scenario();
+      flow.nodes[0].code =
+        'номер = 6 + 1\nссылка = "https://example.org/pay?id=#{номер}"';
+      flow.nodes[1].buttons = [
+        { id: "pay", label: "Оплатить #{номер}", action: "url", url },
+      ];
+      expect(isTelegramUrlTemplate(url)).toBe(true);
+      expect(validateFlow(flow)).toEqual([]);
+      const result = startSimulation(flow);
+      expect(
+        result.entries.find((entry) => entry.type === "message")?.buttons,
+      ).toEqual([
+        {
+          id: "pay",
+          label: "Оплатить 7",
+          action: "url",
+          url: "https://example.org/pay?id=7",
+        },
+      ]);
+    },
+  );
+  it.each(["#{ссылка", "#{}", "javascript:#{ссылка}"])(
+    "rejects a malformed or unsafe URL template: %s",
+    (url) => expect(isTelegramUrlTemplate(url)).toBe(false),
+  );
   it("allows URL-only messages to finish or continue without waiting for a callback", () => {
     const flow = scenario();
     const node = flow.nodes[1];

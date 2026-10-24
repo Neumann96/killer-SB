@@ -436,7 +436,7 @@ export function validateFlow(flow: Flow): ValidationIssue[] {
       )
         issues.push({
           nodeId: node.id,
-          message: `«${node.title}»: у кнопки «${button.label}» укажите ссылку http://, https:// или tg://.`,
+          message: `«${node.title}»: у кнопки «${button.label}» укажите ссылку http://, https://, tg:// или переменную #{ссылка}.`,
         });
       if (!button.label.trim())
         issues.push({

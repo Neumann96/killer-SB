@@ -186,12 +186,14 @@ function Sparkline({ blue = false }: { blue?: boolean }) {
     >
       <path
         d="M1 25 8 22 14 24 21 14 29 18 35 12 43 17 48 8 55 12 61 7 69 12 75 5 83 8 90 3 97 6 109 2"
-        stroke={blue ? "#2e69ef" : "#0eb890"}
+        stroke={blue ? "var(--landing-secondary)" : "var(--landing-primary)"}
         strokeWidth="1.8"
       />
       <path
         d="M1 25 8 22 14 24 21 14 29 18 35 12 43 17 48 8 55 12 61 7 69 12 75 5 83 8 90 3 97 6 109 2V32H1Z"
-        fill={blue ? "#2e69ef0c" : "#0eb8900c"}
+        fill={
+          blue ? "var(--landing-secondary-soft)" : "var(--landing-primary-soft)"
+        }
       />
     </svg>
   );

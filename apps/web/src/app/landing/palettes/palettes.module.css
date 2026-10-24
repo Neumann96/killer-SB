@@ -226,16 +226,9 @@
   transform: translateY(-2px);
 }
 .gradientButton {
-  background: repeating-linear-gradient(
-    105deg,
-    var(--accent-a) 0%,
-    var(--accent-a) 12.5%,
-    var(--accent-b) 25%,
-    var(--accent-b) 37.5%,
-    var(--accent-a) 50%
-  );
+  background: linear-gradient(105deg, var(--accent-a) 0%, var(--accent-b) 100%);
   background-size: 200% 100%;
-  animation: palette-flow 5s ease-in-out infinite alternate;
+  animation: palette-flow 10s ease-in-out infinite alternate;
 }
 .previewHero {
   display: grid;

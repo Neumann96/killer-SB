@@ -172,9 +172,12 @@
   color: #616a79;
 }
 .button-url-field small {
-  color: #a35d6b;
+  color: #798292;
   font-size: 12px;
   line-height: 1.5;
+}
+.button-url-field small[data-invalid="true"] {
+  color: #a35d6b;
 }
 .button-transition-hint {
   display: flex;
