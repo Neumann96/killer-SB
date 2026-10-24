@@ -755,7 +755,6 @@ export function Landing() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openQuestion, setOpenQuestion] = useState<number | null>(0);
   const rootRef = useRef<HTMLDivElement>(null);
-  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -798,54 +797,13 @@ export function Landing() {
       <a className={s.skipLink} href="#landing-main">
         К содержимому
       </a>
-      <svg className={s.filterDefs} aria-hidden="true">
-        <defs>
-          <filter
-            id="flowbot-liquid-glass"
-            x="-20%"
-            y="-40%"
-            width="140%"
-            height="180%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012 0.025"
-              numOctaves="1"
-              seed="8"
-              result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="2" result="smoothNoise" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="smoothNoise"
-              scale="9"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
       <header className={s.header}>
         <span className={`${s.language} ${s.glass}`}>
           <Globe2 size={14} />
           RU
           <ChevronDown size={11} />
         </span>
-        <nav
-          className={s.nav}
-          ref={navRef}
-          aria-label="Главная навигация"
-          onPointerMove={(event) => {
-            const bounds = event.currentTarget.getBoundingClientRect();
-            navRef.current?.style.setProperty(
-              "--light-x",
-              `${event.clientX - bounds.left}px`,
-            );
-          }}
-        >
-          <div className={s.navGlass} aria-hidden="true" />
-          <div className={s.navShine} aria-hidden="true" />
+        <nav className={s.nav} aria-label="Главная навигация">
           <Brand />
           <div className={s.desktopLinks}>
             {navigation.map((link) => (
@@ -872,26 +830,29 @@ export function Landing() {
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
-          {menuOpen && (
-            <div className={s.mobileMenu} id="landing-mobile-menu">
-              <div className={s.navShine} aria-hidden="true" />
-              {navigation.map((link) => (
-                <a
-                  href={link.href}
-                  key={link.href}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {link.label}
-                  <ArrowUpRight size={16} />
-                </a>
-              ))}
-              <a href="/">
-                Войти в Flowbot
-                <ArrowRight size={16} />
-              </a>
-            </div>
-          )}
         </nav>
+        {menuOpen && (
+          <nav
+            className={s.mobileMenu}
+            id="landing-mobile-menu"
+            aria-label="Мобильная навигация"
+          >
+            {navigation.map((link) => (
+              <a
+                href={link.href}
+                key={link.href}
+                onClick={() => setMenuOpen(false)}
+              >
+                {link.label}
+                <ArrowUpRight size={16} />
+              </a>
+            ))}
+            <a href="/">
+              Войти в Flowbot
+              <ArrowRight size={16} />
+            </a>
+          </nav>
+        )}
       </header>
 
       <main id="landing-main">

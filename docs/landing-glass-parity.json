@@ -1,0 +1,33 @@
+{
+  "referenceURL": "https://gpuniq.com/",
+  "checkedOn": "2026-10-24",
+  "reference": {
+    "backdropFilter": "blur(18px) saturate(1.6)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "backgroundImage": "linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.25) 50%, rgba(255, 255, 255, 0.4) 100%)",
+    "border": "0.8px solid rgba(255, 255, 255, 0.55)",
+    "boxShadow": "rgba(255, 255, 255, 0.85) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.25) 0px -1px 0px 0px inset, rgba(15, 23, 42, 0.25) 0px 6px 24px -12px, rgba(15, 23, 42, 0.08) 0px 2px 8px -4px",
+    "filter": "none",
+    "opacity": "1"
+  },
+  "bar": {
+    "backdropFilter": "blur(18px) saturate(1.6)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "backgroundImage": "linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.25) 50%, rgba(255, 255, 255, 0.4) 100%)",
+    "border": "0.8px solid rgba(255, 255, 255, 0.55)",
+    "boxShadow": "rgba(255, 255, 255, 0.85) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.25) 0px -1px 0px 0px inset, rgba(15, 23, 42, 0.25) 0px 6px 24px -12px, rgba(15, 23, 42, 0.08) 0px 2px 8px -4px",
+    "filter": "none",
+    "opacity": "1"
+  },
+  "dropdown": {
+    "backdropFilter": "blur(18px) saturate(1.6)",
+    "backgroundColor": "rgba(0, 0, 0, 0)",
+    "backgroundImage": "linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.25) 50%, rgba(255, 255, 255, 0.4) 100%)",
+    "border": "0.8px solid rgba(255, 255, 255, 0.55)",
+    "boxShadow": "rgba(255, 255, 255, 0.85) 0px 1px 0px 0px inset, rgba(255, 255, 255, 0.25) 0px -1px 0px 0px inset, rgba(15, 23, 42, 0.25) 0px 6px 24px -12px, rgba(15, 23, 42, 0.08) 0px 2px 8px -4px",
+    "filter": "none",
+    "opacity": "1"
+  },
+  "barMatches": true,
+  "dropdownMatches": true
+}
