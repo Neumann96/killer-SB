@@ -455,6 +455,7 @@ export async function executeJobCode(
                 name,
                 args,
                 state.now,
+                zone,
               )
             : await codeDataEffect(repo, job, name, args, subject);
           checkCodeValue(value);

@@ -80,7 +80,7 @@ describe("durable Code worker integration", () => {
   it("shares the real group rate limit across independent event sessions", async () => {
     const f = await fixture("total=1");
     await f.drain();
-    vi.setSystemTime(Date.now()+1200);
+    vi.setSystemTime(Date.now() + 1200);
     f.calls.splice(0);
     f.flow.nodes[0].text = "event:message";
     f.flow.nodes[1].code = "";
@@ -604,5 +604,27 @@ describe("durable Code worker integration", () => {
     ]);
     const row = await f.repo.db.prepare("SELECT payload FROM code_links").get();
     expect(row.payload).not.toContain("private-offer");
+  });
+  it("uses the project timezone for link expiration dates", async () => {
+    vi.stubEnv("APP_URL", "http://127.0.0.1:3001");
+    const f = await fixture('project.timezone="Europe/Berlin"\ntotal=1');
+    await f.drain();
+    f.flow.nodes[1].code =
+      'link=short_date("https://example.org","01.01.2030","12:00")';
+    await f.repo.activate("42", f.flow);
+    await f.engine.ingest("42", {
+      update_id: 100,
+      message: {
+        message_id: 100,
+        date: Math.floor(Date.now() / 1000),
+        text: "/start",
+        chat: { id: 123, type: "private" },
+      },
+    });
+    await f.drain();
+    expect(
+      (await f.repo.db.prepare("SELECT expires_at FROM code_links").get())
+        .expires_at,
+    ).toBe(Date.parse("2030-01-01T11:00:00Z"));
   });
 });

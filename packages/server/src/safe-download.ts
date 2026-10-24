@@ -5,8 +5,10 @@ import ipaddr from "ipaddr.js";
 import { CodeError } from "@killer-sb/domain/code";
 export function isPublicAddress(address: string): boolean {
   try {
-    const parsed=ipaddr.process(address);
-    return parsed.toString()!=="168.63.129.16"&&parsed.range() === "unicast";
+    const parsed = ipaddr.process(address);
+    return (
+      parsed.toString() !== "168.63.129.16" && parsed.range() === "unicast"
+    );
   } catch {
     return false;
   }

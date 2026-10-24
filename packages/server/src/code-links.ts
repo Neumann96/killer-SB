@@ -33,6 +33,7 @@ export async function codeLinkEffect(
   name: string,
   args: V[],
   now: number,
+  zone?: string,
 ): Promise<V> {
   const userId =
     typeof session.eventVariables?.user_id === "number"
@@ -83,9 +84,10 @@ export async function codeLinkEffect(
     const functions = createCodeFunctions({
       now,
       zone:
-        typeof session.variables?.timezone === "string"
+        zone ??
+        (typeof session.variables?.timezone === "string"
           ? session.variables.timezone
-          : "UTC",
+          : "UTC"),
     });
     const date =
       Number(
