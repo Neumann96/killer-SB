@@ -1,0 +1,67 @@
+{
+  "checkedOn": "2026-10-24",
+  "source": "apps/web/src/app/landing/palettes/palette-studio.tsx",
+  "criterion": "White text 4.5:1 on solid accents; 101 sRGB interpolation samples; not a full page accessibility audit",
+  "palettes": [
+    {
+      "id": "rose-plum",
+      "name": "Роза × Слива",
+      "a": "#C22574",
+      "b": "#713BD1",
+      "whiteOnA": 5.510820541319068,
+      "whiteOnB": 6.464685598667248,
+      "minimumSampledSRGB": 5.510820541319068,
+      "body": 15.925048693378086,
+      "muted": 6.212555072835595,
+      "passesSolidTextAA": true
+    },
+    {
+      "id": "orange-berry",
+      "name": "Терракота × Ягода",
+      "a": "#B84D19",
+      "b": "#BD286A",
+      "whiteOnA": 5.10494584992798,
+      "whiteOnB": 5.713661311987255,
+      "minimumSampledSRGB": 5.10494584992798,
+      "body": 15.041929243633803,
+      "muted": 5.76295189433151,
+      "passesSolidTextAA": true
+    },
+    {
+      "id": "forest-olive",
+      "name": "Лес × Олива",
+      "a": "#24694E",
+      "b": "#566A2E",
+      "whiteOnA": 6.550922477294316,
+      "whiteOnB": 6.005573644715672,
+      "minimumSampledSRGB": 6.005573644715672,
+      "body": 14.368818124368344,
+      "muted": 5.585087230699087,
+      "passesSolidTextAA": true
+    },
+    {
+      "id": "plum-copper",
+      "name": "Слива × Медь",
+      "a": "#713BD1",
+      "b": "#9A5D2C",
+      "whiteOnA": 6.464685598667248,
+      "whiteOnB": 5.281537298491692,
+      "minimumSampledSRGB": 5.281537298491692,
+      "body": 15.245373919999661,
+      "muted": 5.74036665114575,
+      "passesSolidTextAA": true
+    },
+    {
+      "id": "graphite-rose",
+      "name": "Графит × Роза",
+      "a": "#384454",
+      "b": "#AD2E68",
+      "whiteOnA": 9.89157825788409,
+      "whiteOnB": 6.236004980641527,
+      "minimumSampledSRGB": 6.236004980641527,
+      "body": 15.069206791301532,
+      "muted": 5.6001676700517065,
+      "passesSolidTextAA": true
+    }
+  ]
+}
