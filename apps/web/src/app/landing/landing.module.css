@@ -142,12 +142,12 @@
 .languageDropdown {
   position: absolute;
   top: calc(100% + 5px);
-  left: 8px;
-  width: 250px;
+  left: 0;
+  width: 170px;
   max-width: calc(100vw - 40px);
-  padding: 8px;
+  padding: 5px;
   border: 1px solid #ffffffb3;
-  border-radius: 22px;
+  border-radius: 14px;
   background: #ffffffeb;
   box-shadow:
     0 14px 35px #231a2b1a,
@@ -159,11 +159,11 @@
 .languageOption {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 9px;
   color: #394653;
   text-align: left;
   font-size: 14px;
@@ -179,7 +179,7 @@
   font-weight: 650;
 }
 .languageCountry {
-  width: 24px;
+  width: 18px;
   flex-shrink: 0;
   font-size: 12px;
 }
@@ -2863,6 +2863,10 @@
     margin-top: 6px;
     box-shadow: none;
     border-radius: 14px;
+  }
+  .mobileLanguagePicker .languageOption {
+    min-height: 44px;
+    padding-block: 8px;
   }
   .nav {
     padding: 8px 9px 8px 13px;
