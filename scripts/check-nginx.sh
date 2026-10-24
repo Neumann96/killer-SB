@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+bash -n deploy/deploy-release.sh
 # Test only: disposable certificates, no network, real customer data or server access.
 test_dir=$(mktemp -d)
 trap 'rm -rf -- "$test_dir"' EXIT

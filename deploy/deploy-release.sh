@@ -6,7 +6,7 @@ if [[ ! ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([a-f0-9]{40})$ ]]; then echo 'Inv
 revision=${BASH_REMATCH[1]}
 release=/opt/flowbot/releases/$revision
 archive=$(mktemp /opt/flowbot/incoming-XXXXXX.tar.gz)
-trap 'rm -f "$archive"' EXIT
+trap 'rm -f "$archive" /run/flowbot-deploy-auth.pause' EXIT
 # A deploy-only key can upload application files and restart these two units only.
 head -c 314572801 > "$archive"
 [[ $(stat -c %s "$archive") -le 314572800 ]]
@@ -39,6 +39,9 @@ runuser -u flowbot -- tar -xzf "$archive" --no-same-owner --no-same-permissions 
 [[ -f "$release/web/apps/web/server.js" && -f "$release/dist/worker.mjs" ]]
 printf 'FLOWBOT_RELEASE=%s\n' "$revision" > "$release/release.env"
 previous=$(readlink -f /opt/flowbot/current || true)
+# Keep password-hash writes out of the startup/automatic-rollback window.
+# nginx serves a short retryable auth response until this EXIT trap runs.
+touch /run/flowbot-deploy-auth.pause
 /usr/local/sbin/flowbot-backup
 ln -s "$release" /opt/flowbot/current.next
 mv -Tf /opt/flowbot/current.next /opt/flowbot/current
