@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-24",
+  "scope": "Main /landing only; platform workspace and palette studio unchanged",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "translationEntries": 252,
+  "defaultLocale": "ru",
+  "preference": "URL lang > saved localStorage > ru",
+  "permanentTests": {
+    "file": "apps/web/src/app/landing/landing-language.test.ts",
+    "passed": 5
+  },
+  "isolatedDomQA": {
+    "passed": 4,
+    "implementation": "Happy DOM 21.0.4 in ignored work/ only",
+    "checks": [
+      "two options / selected state",
+      "arrow focus / Escape / outside pointer / focus restoration",
+      "RU to EN and back",
+      "document lang/title/description",
+      "URL, hash and history state",
+      "saved language after remount",
+      "mobile navigation and nested Escape",
+      "URL priority and unavailable localStorage"
+    ]
+  },
+  "typecheck": "web and worker passed",
+  "productionBuild": "passed",
+  "preservedStyles": "navCta/hover, text gradient stops/timing, two-stop CTA gradient/timing equal HEAD",
+  "browserQA": "not performed: local file protocol rejected by browser URL security policy; no workaround attempted",
+  "limitations": [
+    "DOM QA does not verify layout/overflow on a real browser/device",
+    "Default static SSR is Russian; English selection applies after hydration",
+    "No separate English SEO route; noindex preserved"
+  ],
+  "localServersStarted": false,
+  "telegramPollerStarted": false,
+  "pushed": false,
+  "deployed": false,
+  "productionRelease": "6b284ecc30f765d37a4ae897f1d28d64369b39e8",
+  "decision": "D081"
+}

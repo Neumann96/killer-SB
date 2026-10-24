@@ -15,7 +15,6 @@ import {
   Command,
   FileImage,
   GitBranch,
-  Globe2,
   History,
   Layers3,
   Menu,
@@ -35,6 +34,13 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import s from "./landing.module.css";
+import {
+  LandingLanguageProvider,
+  LanguagePicker,
+  useLandingTranslation,
+  useLandingLocale,
+} from "./landing-language";
+import type { LandingLocale } from "./landing-copy";
 
 // Working copy lives here so it can be edited without changing the visual system.
 const navigation = [
@@ -135,8 +141,9 @@ const questions = [
 ];
 
 function Brand() {
+  const t = useLandingTranslation();
   return (
-    <a className={s.brand} href="#top" aria-label="flowbot — наверх">
+    <a className={s.brand} href="#top" aria-label={t("flowbot — наверх")}>
       <span className={`flowbot-symbol ${s.wordmark}`} aria-hidden="true">
         flowbot
         <span className="brand-point" />
@@ -200,6 +207,7 @@ function Sparkline({ blue = false }: { blue?: boolean }) {
 }
 
 function FlowScene({ compact = false }: { compact?: boolean }) {
+  const t = useLandingTranslation();
   return (
     <div
       className={`${s.flowScene} ${compact ? s.flowCompact : ""}`}
@@ -219,7 +227,7 @@ function FlowScene({ compact = false }: { compact?: boolean }) {
       <div className={`${s.sceneNode} ${s.nodeStart}`}>
         <span className={s.nodeLabel}>
           <Zap size={13} />
-          Старт
+          {t("Старт")}
         </span>
         <strong>/start</strong>
         <i />
@@ -227,11 +235,11 @@ function FlowScene({ compact = false }: { compact?: boolean }) {
       <div className={`${s.sceneNode} ${s.nodeMessage}`}>
         <span className={s.nodeLabel}>
           <MessageCircle size={13} />
-          Знакомство
+          {t("Знакомство")}
         </span>
-        <strong>Привет! Давайте начнём 👋</strong>
+        <strong>{t("Привет! Давайте начнём 👋")}</strong>
         <div className={s.nodeButton}>
-          Мне интересно
+          {t("Мне интересно")}
           <ChevronRight size={11} />
         </div>
         <i />
@@ -239,26 +247,27 @@ function FlowScene({ compact = false }: { compact?: boolean }) {
       <div className={`${s.sceneNode} ${s.nodeDelay}`}>
         <span className={s.nodeLabel}>
           <Clock3 size={13} />
-          Пауза
+          {t("Пауза")}
         </span>
-        <strong>Подождать 30 минут</strong>
+        <strong>{t("Подождать 30 минут")}</strong>
       </div>
       <div className={`${s.sceneNode} ${s.nodeAction}`}>
         <span className={s.nodeLabel}>
           <Check size={13} />
-          Действие
+          {t("Действие")}
         </span>
-        <strong>Добавить метку</strong>
+        <strong>{t("Добавить метку")}</strong>
       </div>
       <div className={s.sceneCursor}>
         <MousePointer2 size={17} fill="#2563eb" />
-        <span>Вы</span>
+        <span>{t("Вы")}</span>
       </div>
     </div>
   );
 }
 
 function AutomationBadge() {
+  const t = useLandingTranslation();
   const badgeRef = useRef<HTMLDivElement>(null);
   return (
     <div
@@ -308,24 +317,27 @@ function AutomationBadge() {
           <div className={s.badgeInside}>
             <div className={s.badgeMeta}>
               <span>AUTOMATION ID · #0001</span>
-              <span className={s.verified}>НА СВЯЗИ</span>
+              <span className={s.verified}>{t("НА СВЯЗИ")}</span>
             </div>
             <div className={s.badgeArt}>
               <FlowScene compact />
               <span className={s.badgeArtLabel}>
                 <span className={s.liveDot} />
-                ВАШ СЦЕНАРИЙ РАБОТАЕТ
+                {t("ВАШ СЦЕНАРИЙ РАБОТАЕТ")}
               </span>
             </div>
-            <span className={s.microLabel}>ВАШ ПОМОЩНИК · TELEGRAM + FLOW</span>
+            <span className={s.microLabel}>
+              {t("ВАШ ПОМОЩНИК · TELEGRAM + FLOW")}
+            </span>
             <h2>
               flowbot<span className={s.brandDot}>.</span>
             </h2>
             <p className={s.badgeQuote}>
-              «Вы придумываете. Я соединяю сообщения, действия и людей».
+              {t("«Вы придумываете. Я соединяю сообщения, действия и людей».")}
             </p>
             <div className={s.activityTitle}>
-              <span />В ПОТОКЕ
+              <span />
+              {t("В ПОТОКЕ")}
               <span />
             </div>
             <div className={s.activityRow}>
@@ -333,30 +345,34 @@ function AutomationBadge() {
                 <MessageCircle size={12} />
               </span>
               <span>
-                Первое сообщение <b>отправлено</b>
+                {t("Первое сообщение ")}
+                <b>{t("отправлено")}</b>
               </span>
-              <small>сейчас</small>
+              <small>{t("сейчас")}</small>
             </div>
             <div className={s.activityRow}>
               <span className={`${s.activityIcon} ${s.mint}`}>
                 <GitBranch size={12} />
               </span>
               <span>
-                Подписчик выбрал <b>свой путь</b>
+                {t("Подписчик выбрал ")}
+                <b>{t("свой путь")}</b>
               </span>
-              <small>1 мин</small>
+              <small>{t("1 мин")}</small>
             </div>
             <div className={s.activityRow}>
               <span className={`${s.activityIcon} ${s.purple}`}>
                 <Clock3 size={12} />
               </span>
               <span>
-                Следующий шаг <b>запланирован</b>
+                {t("Следующий шаг ")}
+                <b>{t("запланирован")}</b>
               </span>
-              <small>2 мин</small>
+              <small>{t("2 мин")}</small>
             </div>
             <div className={s.badgeBottom}>
-              <span className={s.liveDot} />В ДЕЛЕ · ВОРОНКИ · РАССЫЛКИ
+              <span className={s.liveDot} />
+              {t("В ДЕЛЕ · ВОРОНКИ · РАССЫЛКИ")}
               <span className={s.barcode} />
             </div>
           </div>
@@ -367,6 +383,7 @@ function AutomationBadge() {
 }
 
 function ProductPreview({ active }: { active: number }) {
+  const t = useLandingTranslation();
   return (
     <div className={s.previewWindow}>
       <div className={s.windowBar}>
@@ -377,9 +394,9 @@ function ProductPreview({ active }: { active: number }) {
         </span>
         <span>
           <span className={s.liveDot} />
-          flowbot / {surfaces[active].name.toLowerCase()}
+          flowbot / {t(surfaces[active].name).toLowerCase()}
         </span>
-        <span className={s.previewDemo}>ДЕМО</span>
+        <span className={s.previewDemo}>{t("ДЕМО")}</span>
       </div>
       <div className={s.previewContent} key={active}>
         <aside className={s.previewRail}>
@@ -399,16 +416,16 @@ function ProductPreview({ active }: { active: number }) {
           <div className={s.editorPreview}>
             <div className={s.previewToolbar}>
               <span>
-                Мой первый сценарий
+                {t("Мой первый сценарий")}
                 <ChevronDown size={10} />
               </span>
               <span>
                 <Check size={11} />
-                Сохранено
+                {t("Сохранено")}
               </span>
               <span className={s.miniLaunch}>
                 <Play size={10} />
-                Запустить
+                {t("Запустить")}
               </span>
             </div>
             <FlowScene />
@@ -418,7 +435,7 @@ function ProductPreview({ active }: { active: number }) {
               <span>100%</span>
             </div>
             <div className={s.sheetTabs}>
-              <span>Основной сценарий</span>
+              <span>{t("Основной сценарий")}</span>
               <Plus size={12} />
             </div>
           </div>
@@ -426,35 +443,35 @@ function ProductPreview({ active }: { active: number }) {
         {active === 1 && (
           <div className={s.broadcastPreview}>
             <div className={s.previewPageTitle}>
-              <strong>Рассылки</strong>
+              <strong>{t("Рассылки")}</strong>
               <span>
                 <Plus size={11} />
-                Создать
+                {t("Создать")}
               </span>
             </div>
             <div className={s.previewTableHead}>
-              <span>Название</span>
-              <span>Статус</span>
+              <span>{t("Название")}</span>
+              <span>{t("Статус")}</span>
             </div>
             {[
               {
-                title: "Знакомство с продуктом",
-                sub: "Сегодня, 12:00",
-                status: "Отправлена",
+                title: t("Знакомство с продуктом"),
+                sub: t("Сегодня, 12:00"),
+                status: t("Отправлена"),
                 tone: "mint",
                 width: "100%",
               },
               {
-                title: "Новая коллекция",
-                sub: "Сегодня, 15:30",
-                status: "Отправляется",
+                title: t("Новая коллекция"),
+                sub: t("Сегодня, 15:30"),
+                status: t("Отправляется"),
                 tone: "blue",
                 width: "62%",
               },
               {
-                title: "Напоминание о встрече",
-                sub: "Завтра, 10:00",
-                status: "Запланирована",
+                title: t("Напоминание о встрече"),
+                sub: t("Завтра, 10:00"),
+                status: t("Запланирована"),
                 tone: "purple",
                 width: "0%",
               },
@@ -484,29 +501,32 @@ function ProductPreview({ active }: { active: number }) {
                 <Bot size={22} />
               </span>
               <div>
-                <strong>Ваш Telegram-бот</strong>
-                <small>бот · демонстрация диалога</small>
+                <strong>{t("Ваш Telegram-бот")}</strong>
+                <small>{t("бот · демонстрация диалога")}</small>
               </div>
               <span>•••</span>
             </div>
-            <div className={s.chatDate}>Сегодня</div>
+            <div className={s.chatDate}>{t("Сегодня")}</div>
             <div className={s.chatIncoming}>
-              Привет! Рады видеть вас 👋
+              {t("Привет! Рады видеть вас 👋")}
               <br />
-              Что вам интересно?<small>12:00</small>
-              <span>Посмотреть возможности →</span>
-              <span>Узнать больше →</span>
+              {t("Что вам интересно?")}
+              <small>12:00</small>
+              <span>{t("Посмотреть возможности →")}</span>
+              <span>{t("Узнать больше →")}</span>
             </div>
             <div className={s.chatOutgoing}>
-              Посмотреть возможности<small>12:01 ✓✓</small>
+              {t("Посмотреть возможности")}
+              <small>12:01 ✓✓</small>
             </div>
             <div className={s.chatIncoming}>
-              Отлично! Давайте покажу,
+              {t("Отлично! Давайте покажу,")}
               <br />
-              как всё устроено.<small>12:01</small>
+              {t("как всё устроено.")}
+              <small>12:01</small>
             </div>
             <div className={s.chatInput}>
-              Сообщение
+              {t("Сообщение")}
               <MessageCircle size={16} />
               <Send size={16} />
             </div>
@@ -516,35 +536,37 @@ function ProductPreview({ active }: { active: number }) {
           <div className={s.codePreview}>
             <div className={s.codeFile}>
               <Code2 size={14} />
-              Код · Персональное приветствие
+              {t("Код · Персональное приветствие")}
               <span>
-                Сохранено
+                {t("Сохранено")}
                 <Check size={11} />
               </span>
             </div>
             <pre>
               <code>
                 <span className={s.codeComment}>
-                  # Всё начинается с ваших правил
+                  {t("# Всё начинается с ваших правил")}
                 </span>
                 {"\n\n"}
                 <span className={s.codePurple}>if</span>
-                {" интерес == "}
-                <span className={s.codeGreen}>"продукт"</span>
+                {t(" интерес == ")}
+                <span className={s.codeGreen}>{t('"продукт"')}</span>
                 {":\n"}
                 {"  "}
-                <span className={s.codeBlue}>метка</span>
+                <span className={s.codeBlue}>{t("метка")}</span>
                 {" = "}
-                <span className={s.codeGreen}>"интересуется"</span>
+                <span className={s.codeGreen}>{t('"интересуется"')}</span>
                 {"\n\n"}
-                {"имя = "}
+                {t("имя = ")}
                 <span className={s.codeGreen}>{'"#{name}"'}</span>
                 {"\n"}
-                {"текст = "}
-                <span className={s.codeGreen}>{'"Привет, #{name}! 👋"'}</span>
+                {t("текст = ")}
+                <span className={s.codeGreen}>
+                  {t('"Привет, #{name}! 👋"')}
+                </span>
                 {"\n\n"}
                 <span className={s.codeComment}>
-                  # Переменные, условия, ваши идеи
+                  {t("# Переменные, условия, ваши идеи")}
                 </span>
                 {"\n"}
                 <span className={s.codeCaret}>▌</span>
@@ -552,7 +574,7 @@ function ProductPreview({ active }: { active: number }) {
             </pre>
             <div className={s.codeFoot}>
               <span className={s.liveDot} />
-              Логика вашего сценария
+              {t("Логика вашего сценария")}
               <ShieldCheck size={13} />
             </div>
           </div>
@@ -563,6 +585,7 @@ function ProductPreview({ active }: { active: number }) {
 }
 
 function Platform() {
+  const t = useLandingTranslation();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -611,7 +634,7 @@ function Platform() {
         <div
           className={s.surfaceTabs}
           role="tablist"
-          aria-label="Возможности платформы"
+          aria-label={t("Возможности платформы")}
           onKeyDown={(event) => {
             if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
               return;
@@ -631,7 +654,7 @@ function Platform() {
         >
           {surfaces.map((surface, index) => (
             <button
-              key={surface.name}
+              key={t(surface.name)}
               id={`surface-tab-${index}`}
               role="tab"
               aria-selected={active === index}
@@ -641,19 +664,19 @@ function Platform() {
               onClick={() => choose(index)}
             >
               <surface.icon size={15} />
-              {surface.name}
+              {t(surface.name)}
             </button>
           ))}
         </div>
         <div className={s.surfaceArrows}>
           <button
-            aria-label="Предыдущая возможность"
+            aria-label={t("Предыдущая возможность")}
             onClick={() => choose(active - 1)}
           >
             <ChevronLeft size={19} />
           </button>
           <button
-            aria-label="Следующая возможность"
+            aria-label={t("Следующая возможность")}
             onClick={() => choose(active + 1)}
           >
             <ChevronRight size={19} />
@@ -672,29 +695,29 @@ function Platform() {
             <span>
               <Icon size={18} />
             </span>
-            {item.eyebrow}
+            {t(item.eyebrow)}
           </span>
-          <h3>{item.title}</h3>
-          <p>{item.description}</p>
+          <h3>{t(item.title)}</h3>
+          <p>{t(item.description)}</p>
           <ul>
             {item.bullets.map((bullet) => (
-              <li key={bullet}>
+              <li key={t(bullet)}>
                 <span>
                   <Check size={12} />
                 </span>
-                {bullet}
+                {t(bullet)}
               </li>
             ))}
           </ul>
-          <PrimaryLink href={item.href}>Открыть платформу</PrimaryLink>
+          <PrimaryLink href={item.href}>{t("Открыть платформу")}</PrimaryLink>
         </div>
       </div>
-      <div className={s.surfacePagination} aria-label="Выбор возможности">
+      <div className={s.surfacePagination} aria-label={t("Выбор возможности")}>
         {surfaces.map((surface, index) => (
           <button
-            key={surface.name}
+            key={t(surface.name)}
             className={index === active ? s.dotActive : ""}
-            aria-label={`Показать: ${surface.name}`}
+            aria-label={`${t("Показать:")} ${t(surface.name)}`}
             aria-pressed={index === active}
             onClick={() => choose(index)}
           />
@@ -705,19 +728,21 @@ function Platform() {
 }
 
 function ScenarioPlanner() {
+  const t = useLandingTranslation();
   const [messages, setMessages] = useState(5);
   return (
     <div className={`${s.planner} ${s.glass}`}>
       <span className={s.plannerEyebrow}>
         <Workflow size={16} />
-        ВАШ СЛЕДУЮЩИЙ СЦЕНАРИЙ
+        {t("ВАШ СЛЕДУЮЩИЙ СЦЕНАРИЙ")}
       </span>
       <label htmlFor="flowbot-messages">
-        Сообщений в цепочке<strong>{messages}</strong>
+        {t("Сообщений в цепочке")}
+        <strong>{messages}</strong>
       </label>
       <input
         id="flowbot-messages"
-        aria-label="Сообщений в цепочке"
+        aria-label={t("Сообщений в цепочке")}
         type="range"
         min="2"
         max="12"
@@ -730,30 +755,44 @@ function ScenarioPlanner() {
         }
       />
       <div className={s.rangeLabels}>
-        <span>Короткое знакомство</span>
-        <span>Большая история</span>
+        <span>{t("Короткое знакомство")}</span>
+        <span>{t("Большая история")}</span>
       </div>
       <div className={s.plannerResult}>
-        <span>Одна идея. Столько возможностей.</span>
+        <span>{t("Одна идея. Столько возможностей.")}</span>
         <strong>
           {messages}
           <span>
-            {messages >= 2 && messages <= 4 ? " сообщения" : " сообщений"}
+            {messages >= 2 && messages <= 4 ? t(" сообщения") : t(" сообщений")}
           </span>
         </strong>
         <p>
-          Добавьте кнопки, паузы и условия.
+          {t("Добавьте кнопки, паузы и условия.")}
           <br />
-          Остальное сложится в ваш поток.
+          {t("Остальное сложится в ваш поток.")}
         </p>
       </div>
-      <PrimaryLink>Собрать свой сценарий</PrimaryLink>
-      <small>Иллюстрация структуры. Вы сами выбираете логику.</small>
+      <PrimaryLink>{t("Собрать свой сценарий")}</PrimaryLink>
+      <small>{t("Иллюстрация структуры. Вы сами выбираете логику.")}</small>
     </div>
   );
 }
 
-export function Landing() {
+export function Landing({
+  initialLocale = "ru",
+}: {
+  initialLocale?: LandingLocale;
+}) {
+  return (
+    <LandingLanguageProvider initialLocale={initialLocale}>
+      <LandingContent />
+    </LandingLanguageProvider>
+  );
+}
+
+function LandingContent() {
+  const t = useLandingTranslation();
+  const locale = useLandingLocale();
   const [menuOpen, setMenuOpen] = useState(false);
   const [openQuestion, setOpenQuestion] = useState<number | null>(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -785,7 +824,7 @@ export function Landing() {
   useEffect(() => {
     if (!menuOpen) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         setMenuOpen(false);
         document.getElementById("landing-menu-toggle")?.focus();
       }
@@ -795,38 +834,34 @@ export function Landing() {
   }, [menuOpen]);
 
   return (
-    <div className={s.page} id="top" ref={rootRef}>
+    <div className={s.page} id="top" ref={rootRef} lang={locale}>
       <a className={s.skipLink} href="#landing-main">
-        К содержимому
+        {t("К содержимому")}
       </a>
       <header className={s.header}>
-        <span className={`${s.language} ${s.glass}`}>
-          <Globe2 size={14} />
-          RU
-          <ChevronDown size={11} />
-        </span>
-        <nav className={s.nav} aria-label="Главная навигация">
+        <LanguagePicker />
+        <nav className={s.nav} aria-label={t("Главная навигация")}>
           <Brand />
           <div className={s.desktopLinks}>
             {navigation.map((link) => (
               <a href={link.href} key={link.href}>
-                {link.label}
+                {t(link.label)}
               </a>
             ))}
           </div>
           <div className={s.navActions}>
             <a className={s.loginLink} href="/">
-              Войти
+              {t("Войти")}
             </a>
             <a className={s.navCta} href="/">
-              Начать
+              {t("Начать")}
             </a>
             <button
               id="landing-menu-toggle"
               className={s.menuToggle}
               aria-expanded={menuOpen}
               aria-controls="landing-mobile-menu"
-              aria-label={menuOpen ? "Закрыть меню" : "Открыть меню"}
+              aria-label={menuOpen ? t("Закрыть меню") : t("Открыть меню")}
               onClick={() => setMenuOpen(!menuOpen)}
             >
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -837,7 +872,7 @@ export function Landing() {
           <nav
             className={s.mobileMenu}
             id="landing-mobile-menu"
-            aria-label="Мобильная навигация"
+            aria-label={t("Мобильная навигация")}
           >
             {navigation.map((link) => (
               <a
@@ -845,14 +880,15 @@ export function Landing() {
                 key={link.href}
                 onClick={() => setMenuOpen(false)}
               >
-                {link.label}
+                {t(link.label)}
                 <ArrowUpRight size={16} />
               </a>
             ))}
             <a href="/">
-              Войти в Flowbot
+              {t("Войти в Flowbot")}
               <ArrowRight size={16} />
             </a>
+            <LanguagePicker mobile />
           </nav>
         )}
       </header>
@@ -864,28 +900,33 @@ export function Landing() {
         >
           <div className={s.heroCopy}>
             <a href="#platform" className={s.announcement}>
-              <span>FLOW</span>Меньше рутины. Больше ваших идей.
+              <span>FLOW</span>
+              {t("Меньше рутины. Больше ваших идей.")}
               <i>
                 <ArrowUpRight size={12} />
               </i>
             </a>
             <h1 id="hero-title">
-              Ваши воронки.
+              {t("Ваши воронки.")}
               <br />
-              <span className={s.gradientText}>На автопилоте</span>
+              <span className={s.gradientText}>{t("На автопилоте")}</span>
               <span className={s.heroPeriod}>.</span>
             </h1>
             <p className={s.heroDescription}>
-              Соединяйте сообщения, действия и людей. Flowbot берёт на себя{" "}
-              <a href="#possibilities">Telegram-воронки</a>, рассылки и
-              автоматизацию — а вы занимаетесь тем, что действительно важно.
+              {t(
+                "Соединяйте сообщения, действия и людей. Flowbot берёт на себя",
+              )}{" "}
+              <a href="#possibilities">{t("Telegram-воронки")}</a>
+              {t(
+                ", рассылки и автоматизацию — а вы занимаетесь тем, что действительно важно.",
+              )}
             </p>
             <div className={`${s.heroAction} ${s.glass}`}>
               <span>
                 <Send size={18} />
-                Всё начинается с одного сообщения
+                {t("Всё начинается с одного сообщения")}
               </span>
-              <PrimaryLink>Создать поток</PrimaryLink>
+              <PrimaryLink>{t("Создать поток")}</PrimaryLink>
             </div>
             <div className={s.heroMiniCards}>
               <a
@@ -893,69 +934,69 @@ export function Landing() {
                 href="#possibilities"
               >
                 <div>
-                  <strong>Воронки</strong>
-                  <span>Всё связано</span>
+                  <strong>{t("Воронки")}</strong>
+                  <span>{t("Всё связано")}</span>
                   <ArrowUpRight size={17} />
                 </div>
                 <ul>
                   <li>
-                    <span>Сообщение</span>
+                    <span>{t("Сообщение")}</span>
                     <span className={s.tinyNode}>
                       <MessageCircle size={11} />
-                      Привет! 👋
+                      {t("Привет! 👋")}
                     </span>
                   </li>
                   <li>
-                    <span>Условие</span>
+                    <span>{t("Условие")}</span>
                     <span className={s.tinyNode}>
                       <GitBranch size={11} />
-                      Свой путь
+                      {t("Свой путь")}
                     </span>
                   </li>
                   <li>
-                    <span>Действие</span>
+                    <span>{t("Действие")}</span>
                     <span className={s.miniGreen}>
                       <Check size={12} />
-                      Готово
+                      {t("Готово")}
                     </span>
                   </li>
                 </ul>
               </a>
               <a className={`${s.heroMiniCard} ${s.glass}`} href="#platform">
                 <div>
-                  <strong>Рассылки</strong>
-                  <span>В нужный момент</span>
+                  <strong>{t("Рассылки")}</strong>
+                  <span>{t("В нужный момент")}</span>
                   <ArrowUpRight size={17} />
                 </div>
                 <ul>
                   <li>
-                    <span>Новый анонс</span>
+                    <span>{t("Новый анонс")}</span>
                     <span className={s.miniGreen}>
-                      Отправлен
+                      {t("Отправлен")}
                       <Check size={11} />
                     </span>
                   </li>
                   <li>
-                    <span>Напоминание</span>
-                    <span>Завтра, 10:00</span>
+                    <span>{t("Напоминание")}</span>
+                    <span>{t("Завтра, 10:00")}</span>
                   </li>
                   <li>
-                    <span>Следующая идея</span>
-                    <span className={s.miniBlue}>Уже в планах</span>
+                    <span>{t("Следующая идея")}</span>
+                    <span className={s.miniBlue}>{t("Уже в планах")}</span>
                   </li>
                 </ul>
               </a>
             </div>
             <span className={s.heroFootnote}>
               <span className={s.liveDot} />
-              Вы управляете логикой. Flowbot соединяет шаги.
+              {t("Вы управляете логикой. Flowbot соединяет шаги.")}
             </span>
           </div>
           <AutomationBadge />
         </section>
 
         <div className={s.marqueeSection}>
-          <span className={s.eyebrow}>СОБРАНО В ОДИН ПОТОК</span>
+          <span className={s.eyebrow}>{t("СОБРАНО В ОДИН ПОТОК")}</span>
           <div className={s.marqueeMask}>
             <div className={s.marqueeTrack}>
               {[0, 1].map((copy) => (
@@ -966,11 +1007,11 @@ export function Landing() {
                 >
                   {[
                     { icon: Send, title: "Telegram" },
-                    { icon: Workflow, title: "Воронки" },
-                    { icon: MessageCircle, title: "Сообщения" },
-                    { icon: Radio, title: "Рассылки" },
-                    { icon: Code2, title: "Ваша логика" },
-                    { icon: Users, title: "Командная работа" },
+                    { icon: Workflow, title: t("Воронки") },
+                    { icon: MessageCircle, title: t("Сообщения") },
+                    { icon: Radio, title: t("Рассылки") },
+                    { icon: Code2, title: t("Ваша логика") },
+                    { icon: Users, title: t("Командная работа") },
                   ].map(({ icon: Icon, title }) => (
                     <span key={title}>
                       <Icon size={27} strokeWidth={1.6} />
@@ -990,45 +1031,45 @@ export function Landing() {
         >
           <div className={`${s.sectionHeading} ${s.reveal}`}>
             <h2 id="possibilities-title">
-              Всё, что нужно.
+              {t("Всё, что нужно.")}
               <br className={s.mobileBreak} />{" "}
-              <span className={s.gradientText}>В одном потоке.</span>
+              <span className={s.gradientText}>{t("В одном потоке.")}</span>
             </h2>
           </div>
           <div className={s.productCards}>
             <article className={`${s.productCard} ${s.glass} ${s.reveal}`}>
               <div className={s.productCardHead}>
                 <div>
-                  <h3>Визуальные воронки</h3>
-                  <p>От первого «привет» до следующего шага</p>
+                  <h3>{t("Визуальные воронки")}</h3>
+                  <p>{t("От первого «привет» до следующего шага")}</p>
                 </div>
                 <span className={`${s.status} ${s.blue}`}>
                   <span className={s.liveDot} />
-                  ВАША ЛОГИКА
+                  {t("ВАША ЛОГИКА")}
                 </span>
               </div>
               <div className={s.productRows}>
                 {[
                   {
                     icon: MessageCircle,
-                    title: "Знакомство",
-                    sub: "Первое сообщение и кнопки",
+                    title: t("Знакомство"),
+                    sub: t("Первое сообщение и кнопки"),
                     tone: "rose",
-                    value: "Сообщение",
+                    value: t("Сообщение"),
                   },
                   {
                     icon: GitBranch,
-                    title: "Свой путь",
-                    sub: "Разные ответы — разные сценарии",
+                    title: t("Свой путь"),
+                    sub: t("Разные ответы — разные сценарии"),
                     tone: "purple",
-                    value: "Условие",
+                    value: t("Условие"),
                   },
                   {
                     icon: Zap,
-                    title: "Следующий шаг",
-                    sub: "Метки, переменные и действия",
+                    title: t("Следующий шаг"),
+                    sub: t("Метки, переменные и действия"),
                     tone: "mint",
-                    value: "Действие",
+                    value: t("Действие"),
                   },
                 ].map(({ icon: Icon, title, sub, tone, value }, index) => (
                   <div className={s.productRow} key={title}>
@@ -1046,43 +1087,43 @@ export function Landing() {
               </div>
               <div className={s.productCardFoot}>
                 <a href="#how-it-works" className={s.secondaryButton}>
-                  Как это работает
+                  {t("Как это работает")}
                   <ArrowUpRight size={13} />
                 </a>
-                <PrimaryLink href="#platform">Посмотреть</PrimaryLink>
+                <PrimaryLink href="#platform">{t("Посмотреть")}</PrimaryLink>
               </div>
             </article>
             <article className={`${s.productCard} ${s.glass} ${s.reveal}`}>
               <div className={s.productCardHead}>
                 <div>
-                  <h3>Telegram-рассылки</h3>
-                  <p>Важное сообщение. Подходящий момент.</p>
+                  <h3>{t("Telegram-рассылки")}</h3>
+                  <p>{t("Важное сообщение. Подходящий момент.")}</p>
                 </div>
                 <span className={`${s.status} ${s.mint}`}>
                   <span className={s.liveDot} />
-                  ВАШ РИТМ
+                  {t("ВАШ РИТМ")}
                 </span>
               </div>
               <div className={s.productRows}>
                 {[
                   {
-                    title: "Анонс запуска",
-                    sub: "Текст, медиа и кнопки",
-                    status: "Отправлена",
+                    title: t("Анонс запуска"),
+                    sub: t("Текст, медиа и кнопки"),
+                    status: t("Отправлена"),
                     tone: "mint",
                     icon: Check,
                   },
                   {
-                    title: "Полезный материал",
-                    sub: "Продолжение вашей истории",
-                    status: "В процессе",
+                    title: t("Полезный материал"),
+                    sub: t("Продолжение вашей истории"),
+                    status: t("В процессе"),
                     tone: "blue",
                     icon: Radio,
                   },
                   {
-                    title: "Не забудьте о встрече",
-                    sub: "Когда это действительно нужно",
-                    status: "По плану",
+                    title: t("Не забудьте о встрече"),
+                    sub: t("Когда это действительно нужно"),
+                    status: t("По плану"),
                     tone: "purple",
                     icon: Clock3,
                   },
@@ -1113,8 +1154,8 @@ export function Landing() {
                 ))}
               </div>
               <div className={s.productCardFoot}>
-                <span className={s.demoLabel}>Иллюстрация кампаний</span>
-                <PrimaryLink href="/broadcasts">К рассылкам</PrimaryLink>
+                <span className={s.demoLabel}>{t("Иллюстрация кампаний")}</span>
+                <PrimaryLink href="/broadcasts">{t("К рассылкам")}</PrimaryLink>
               </div>
             </article>
           </div>
@@ -1126,70 +1167,83 @@ export function Landing() {
           aria-labelledby="how-title"
         >
           <div className={`${s.sectionHeading} ${s.reveal}`}>
-            <span className={s.eyebrow}>МЕНЬШЕ РУТИНЫ, БОЛЬШЕ ПОТОКА</span>
+            <span className={s.eyebrow}>
+              {t("МЕНЬШЕ РУТИНЫ, БОЛЬШЕ ПОТОКА")}
+            </span>
             <h2 id="how-title">
-              Вы задаёте логику.
+              {t("Вы задаёте логику.")}
               <br />
-              <span className={s.gradientText}>Flowbot ведёт дальше.</span>
+              <span className={s.gradientText}>
+                {t("Flowbot ведёт дальше.")}
+              </span>
             </h2>
             <p>
-              Все детали складываются в одну систему.
+              {t("Все детали складываются в одну систему.")}
               <br />
-              Простые шаги — для ваших больших идей.
+              {t("Простые шаги — для ваших больших идей.")}
             </p>
           </div>
           <div className={s.bento}>
             <article className={`${s.bentoFeatured} ${s.glass} ${s.reveal}`}>
               <div className={s.bentoFeaturedTop}>
                 <IconTile icon={Workflow} tone="blue" />
-                <span>01 / ВАШ ПЕРВЫЙ ПОТОК</span>
+                <span>{t("01 / ВАШ ПЕРВЫЙ ПОТОК")}</span>
               </div>
               <div className={s.terminal}>
                 <div>
-                  <span>→</span> Идея: познакомиться с подписчиком
+                  <span>→</span>
+                  {t(" Идея: познакомиться с подписчиком")}
                 </div>
                 <div>
-                  <b>✓</b> Сообщение добавлено
+                  <b>✓</b>
+                  {t(" Сообщение добавлено")}
                 </div>
                 <div>
-                  <b>✓</b> Кнопки на своём месте
+                  <b>✓</b>
+                  {t(" Кнопки на своём месте")}
                 </div>
                 <div>
-                  <b>✓</b> Следующий шаг связан
+                  <b>✓</b>
+                  {t(" Следующий шаг связан")}
                 </div>
                 <div className={s.terminalLast}>
-                  <span>→</span> История начинается
+                  <span>→</span>
+                  {t(" История начинается")}
                   <span className={s.codeCaret}>▌</span>
                 </div>
               </div>
               <h3>
-                Из идеи —<br />
-                <span className={s.gradientText}>в работающий сценарий.</span>
+                {t("Из идеи —")}
+                <br />
+                <span className={s.gradientText}>
+                  {t("в работающий сценарий.")}
+                </span>
               </h3>
               <p>
-                Соединяйте блоки на канве. Каждый шаг понятен, каждый переход —
-                перед глазами.
+                {t(
+                  "Соединяйте блоки на канве. Каждый шаг понятен, каждый переход — перед глазами.",
+                )}
               </p>
             </article>
             <article className={`${s.numberCard} ${s.glass} ${s.reveal}`}>
               <strong>
-                01<span>место</span>
+                01<span>{t("место")}</span>
               </strong>
               <p>
-                Воронки, боты и рассылки.
+                {t("Воронки, боты и рассылки.")}
                 <br />
-                Все ваши процессы рядом.
+                {t("Все ваши процессы рядом.")}
               </p>
               <Layers3 size={27} />
             </article>
             <article className={`${s.numberCard} ${s.glass} ${s.reveal}`}>
               <strong>
-                50<span>действий</span>
+                50<span>{t("действий")}</span>
               </strong>
               <p>
-                Личная история изменений.
+                {t("Личная история изменений.")}
                 <br />
-                Можно вернуться на шаг назад.
+                {t("Можно вернуться на шаг назад.")}
               </p>
               <History size={27} />
             </article>
@@ -1197,15 +1251,16 @@ export function Landing() {
               <IconTile icon={ShieldCheck} />
               <div>
                 <h3>
-                  Автоматизация под вашим контролем
+                  {t("Автоматизация под вашим контролем")}
                   <span className={`${s.status} ${s.mint}`}>
                     <span className={s.liveDot} />
                     FLOW
                   </span>
                 </h3>
                 <p>
-                  Вы выбираете момент запуска, проверяете сценарий и управляете
-                  отправками. Весь путь остаётся видимым.
+                  {t(
+                    "Вы выбираете момент запуска, проверяете сценарий и управляете отправками. Весь путь остаётся видимым.",
+                  )}
                 </p>
               </div>
               <div className={s.controlBars} aria-hidden="true">
@@ -1221,27 +1276,29 @@ export function Landing() {
             </article>
             <article className={`${s.bentoBottom} ${s.glass} ${s.reveal}`}>
               <IconTile icon={Users} tone="purple" />
-              <h3>Одна команда. Общий проект.</h3>
+              <h3>{t("Одна команда. Общий проект.")}</h3>
               <p>
-                Приглашайте участников, назначайте права и собирайте сценарии
-                вместе. У каждого — свои задачи и своя история изменений.
+                {t(
+                  "Приглашайте участников, назначайте права и собирайте сценарии вместе. У каждого — свои задачи и своя история изменений.",
+                )}
               </p>
               <div className={s.teamAvatars} aria-hidden="true">
-                <span>ВЫ</span>
-                <span>Д</span>
-                <span>А</span>
+                <span>{t("ВЫ")}</span>
+                <span>{t("Д")}</span>
+                <span>{t("А")}</span>
                 <i>
                   <Plus size={14} />
                 </i>
-                <small>Идеи лучше, когда они общие</small>
+                <small>{t("Идеи лучше, когда они общие")}</small>
               </div>
             </article>
             <article className={`${s.bentoBottom} ${s.glass} ${s.reveal}`}>
               <IconTile icon={Sparkles} tone="rose" />
-              <h3>Сообщения с характером.</h3>
+              <h3>{t("Сообщения с характером.")}</h3>
               <p>
-                Добавляйте изображения, видео, аудио и кнопки. Форматируйте
-                текст и обращайтесь к человеку по имени.
+                {t(
+                  "Добавляйте изображения, видео, аудио и кнопки. Форматируйте текст и обращайтесь к человеку по имени.",
+                )}
               </p>
               <div className={s.contentTools} aria-hidden="true">
                 <span>
@@ -1259,7 +1316,7 @@ export function Landing() {
                 <span>
                   <Code2 size={17} />
                 </span>
-                <i>Ваша история, ваш формат</i>
+                <i>{t("Ваша история, ваш формат")}</i>
               </div>
             </article>
           </div>
@@ -1271,13 +1328,15 @@ export function Landing() {
           aria-labelledby="platform-title"
         >
           <div className={`${s.sectionHeading} ${s.reveal}`}>
-            <span className={s.eyebrow}>ОДНА ПЛАТФОРМА</span>
+            <span className={s.eyebrow}>{t("ОДНА ПЛАТФОРМА")}</span>
             <h2 id="platform-title">
-              Идея. Сообщение. <span className={s.gradientText}>Поток.</span>
+              {t("Идея. Сообщение. ")}
+              <span className={s.gradientText}>{t("Поток.")}</span>
             </h2>
             <p>
-              Собирайте, отправляйте, управляйте.
-              <br />В привычном браузере, в вашем ритме.
+              {t("Собирайте, отправляйте, управляйте.")}
+              <br />
+              {t("В привычном браузере, в вашем ритме.")}
             </p>
           </div>
           <Platform />
@@ -1289,13 +1348,13 @@ export function Landing() {
           aria-labelledby="faq-title"
         >
           <div className={`${s.sectionHeading} ${s.reveal}`}>
-            <h2 id="faq-title">Хорошие вопросы.</h2>
+            <h2 id="faq-title">{t("Хорошие вопросы.")}</h2>
           </div>
           <div className={`${s.faqList} ${s.reveal}`}>
             {questions.map((question, index) => (
               <article
                 className={`${s.faqItem} ${openQuestion === index ? s.faqOpen : ""}`}
-                key={question.title}
+                key={t(question.title)}
               >
                 <h3>
                   <button
@@ -1305,7 +1364,7 @@ export function Landing() {
                       setOpenQuestion(openQuestion === index ? null : index)
                     }
                   >
-                    {question.title}
+                    {t(question.title)}
                     <ChevronDown size={17} />
                   </button>
                 </h3>
@@ -1315,7 +1374,7 @@ export function Landing() {
                   inert={openQuestion !== index}
                 >
                   <div>
-                    <p>{question.answer}</p>
+                    <p>{t(question.answer)}</p>
                   </div>
                 </div>
               </article>
@@ -1331,35 +1390,37 @@ export function Landing() {
             <div className={s.ctaCopy}>
               <span className={s.ctaPill}>
                 <span className={s.liveDot} />
-                ОТ ОДНОЙ ИДЕИ — К ЦЕЛОМУ ПОТОКУ
+                {t("ОТ ОДНОЙ ИДЕИ — К ЦЕЛОМУ ПОТОКУ")}
               </span>
               <h2 id="cta-title">
-                Меньше вручную.
+                {t("Меньше вручную.")}
                 <br />
-                <span className={s.gradientText}>Больше по-вашему.</span>
+                <span className={s.gradientText}>{t("Больше по-вашему.")}</span>
               </h2>
               <p>
-                Пусть сообщения находят свой момент,
-                <br />а ваши идеи — своё продолжение.
+                {t("Пусть сообщения находят свой момент,")}
+                <br />
+                {t("а ваши идеи — своё продолжение.")}
               </p>
               <div className={s.ctaActions}>
-                <PrimaryLink>Начать с первого шага</PrimaryLink>
+                <PrimaryLink>{t("Начать с первого шага")}</PrimaryLink>
                 <a href="#platform">
-                  Ещё раз посмотреть
+                  {t("Ещё раз посмотреть")}
                   <ArrowUpRight size={15} />
                 </a>
               </div>
               <ul className={s.ctaChecks}>
                 <li>
                   <Check size={13} />
-                  Визуально
-                </li>
-                <li>
-                  <Check size={13} />В вашем ритме
+                  {t("Визуально")}
                 </li>
                 <li>
                   <Check size={13} />
-                  Под контролем
+                  {t("В вашем ритме")}
+                </li>
+                <li>
+                  <Check size={13} />
+                  {t("Под контролем")}
                 </li>
               </ul>
             </div>
@@ -1373,40 +1434,40 @@ export function Landing() {
           aria-labelledby="start-title"
         >
           <div className={s.reveal}>
-            <span className={s.eyebrow}>СЛЕДУЮЩИЙ ШАГ</span>
+            <span className={s.eyebrow}>{t("СЛЕДУЮЩИЙ ШАГ")}</span>
             <h2 id="start-title">
-              У каждого потока
+              {t("У каждого потока")}
               <br />
-              <span className={s.gradientText}>есть начало.</span>
+              <span className={s.gradientText}>{t("есть начало.")}</span>
             </h2>
             <p>
-              Ваш следующий сценарий пока просто идея.
+              {t("Ваш следующий сценарий пока просто идея.")}
               <br />
-              Давайте дадим ей форму.
+              {t("Давайте дадим ей форму.")}
             </p>
             <a href="#top" className={s.backToTop}>
-              Вернуться к началу
+              {t("Вернуться к началу")}
               <ArrowDown size={14} />
             </a>
           </div>
           <div className={`${s.startSteps} ${s.glass} ${s.reveal}`}>
-            <h3>От замысла — к диалогу</h3>
-            <p>Три простых шага, чтобы начать.</p>
+            <h3>{t("От замысла — к диалогу")}</h3>
+            <p>{t("Три простых шага, чтобы начать.")}</p>
             {[
               {
                 icon: Bot,
-                title: "Подключите своего бота",
-                sub: "Ваш Telegram, ваше имя и ваш стиль.",
+                title: t("Подключите своего бота"),
+                sub: t("Ваш Telegram, ваше имя и ваш стиль."),
               },
               {
                 icon: Workflow,
-                title: "Соберите сценарий",
-                sub: "Сообщения, кнопки и немного вашей логики.",
+                title: t("Соберите сценарий"),
+                sub: t("Сообщения, кнопки и немного вашей логики."),
               },
               {
                 icon: Send,
-                title: "Дайте истории начаться",
-                sub: "Проверьте шаги и запустите свой поток.",
+                title: t("Дайте истории начаться"),
+                sub: t("Проверьте шаги и запустите свой поток."),
               },
             ].map(({ icon: Icon, title, sub }, index) => (
               <div key={title} className={s.startStep}>
@@ -1420,7 +1481,7 @@ export function Landing() {
                 <i>0{index + 1}</i>
               </div>
             ))}
-            <PrimaryLink>Открыть Flowbot</PrimaryLink>
+            <PrimaryLink>{t("Открыть Flowbot")}</PrimaryLink>
           </div>
         </section>
       </main>
@@ -1430,9 +1491,9 @@ export function Landing() {
           <div className={s.footerBrand}>
             <Brand />
             <p>
-              Соединяем сообщения,
+              {t("Соединяем сообщения,")}
               <br />
-              действия и людей.
+              {t("действия и людей.")}
             </p>
             <span className={s.footerSocials}>
               <Send size={17} />
@@ -1441,23 +1502,23 @@ export function Landing() {
             </span>
           </div>
           <div>
-            <h3>ПЛАТФОРМА</h3>
-            <a href="#possibilities">Возможности</a>
-            <a href="#how-it-works">Как это работает</a>
-            <a href="#platform">Обзор платформы</a>
+            <h3>{t("ПЛАТФОРМА")}</h3>
+            <a href="#possibilities">{t("Возможности")}</a>
+            <a href="#how-it-works">{t("Как это работает")}</a>
+            <a href="#platform">{t("Обзор платформы")}</a>
           </div>
           <div>
-            <h3>ВАШ ПОТОК</h3>
-            <a href="/">Конструктор</a>
-            <a href="/broadcasts">Рассылки</a>
-            <a href="/bots">Telegram-боты</a>
+            <h3>{t("ВАШ ПОТОК")}</h3>
+            <a href="/">{t("Конструктор")}</a>
+            <a href="/broadcasts">{t("Рассылки")}</a>
+            <a href="/bots">{t("Telegram-боты")}</a>
           </div>
           <div>
-            <h3>ДАВАЙТЕ НАЧНЁМ</h3>
-            <a href="/">Войти в аккаунт</a>
-            <a href="#faq">Частые вопросы</a>
+            <h3>{t("ДАВАЙТЕ НАЧНЁМ")}</h3>
+            <a href="/">{t("Войти в аккаунт")}</a>
+            <a href="#faq">{t("Частые вопросы")}</a>
             <a href="#top">
-              К первому шагу
+              {t("К первому шагу")}
               <ArrowUpRight size={12} />
             </a>
           </div>
@@ -1465,7 +1526,7 @@ export function Landing() {
         <div className={s.footerBottom}>
           <span>
             <span className={s.liveDot} />
-            Всё начинается с идеи
+            {t("Всё начинается с идеи")}
           </span>
           <span>© {new Date().getFullYear()} flowbot</span>
           <span>
