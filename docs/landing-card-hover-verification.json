@@ -1,0 +1,368 @@
+{
+  "date": "2026-10-25",
+  "release": "f874f60f61921c31773d51d92786dd48d39caeda",
+  "workflow": "https://github.com/Neumann96/killer-SB/actions/runs/40186232090",
+  "health": {
+    "status": "ok",
+    "database": "postgres",
+    "worker": true,
+    "release": "f874f60f61921c31773d51d92786dd48d39caeda"
+  },
+  "pages": [
+    {
+      "path": "/landing",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/landing?lang=en",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "assets": 12
+    },
+    {
+      "path": "/bots",
+      "status": 200,
+      "assets": 11
+    },
+    {
+      "path": "/broadcasts",
+      "status": 200,
+      "assets": 11
+    }
+  ],
+  "heroCards": {
+    "funnel": "#713BD1",
+    "broadcast": "#C22574",
+    "compiledColorMixAndFocus": true
+  },
+  "browser": {
+    "desktopInitial": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 709.125,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 556.125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 556.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 709.125,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 556.125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 556.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "funnelHover": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "color(srgb 0.443137 0.231373 0.819608 / 0.6)",
+        "focus": false,
+        "hover": true,
+        "rect": {
+          "bottom": 489.125,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 336.125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 336.125
+        },
+        "shadow": "color(srgb 0.443137 0.231373 0.819608 / 0.28) 0px 12px 26px -6px, color(srgb 0.443137 0.231373 0.819608 / 0.16) 0px 4px 10px -4px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "matrix(1, 0, 0, 1, 0, -4)",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 493.125,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 340.125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 340.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "broadcastHover": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 493.125,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 340.125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 340.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(194, 37, 116)",
+        "border": "color(srgb 0.760784 0.145098 0.454902 / 0.6)",
+        "focus": false,
+        "hover": true,
+        "rect": {
+          "bottom": 489.125,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 336.125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 336.125
+        },
+        "shadow": "color(srgb 0.760784 0.145098 0.454902 / 0.28) 0px 12px 26px -6px, color(srgb 0.760784 0.145098 0.454902 / 0.16) 0px 4px 10px -4px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "matrix(1, 0, 0, 1, 0, -4)",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "afterLeave": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 493.125,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 340.125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 340.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 493.125,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 340.125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 340.125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "broadcastFocus": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 436.3250122070313,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 283.32501220703125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 283.32501220703125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(194, 37, 116)",
+        "border": "color(srgb 0.760784 0.145098 0.454902 / 0.6)",
+        "focus": true,
+        "hover": false,
+        "rect": {
+          "bottom": 432.3250122070313,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 279.32501220703125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 279.32501220703125
+        },
+        "shadow": "color(srgb 0.760784 0.145098 0.454902 / 0.28) 0px 12px 26px -6px, color(srgb 0.760784 0.145098 0.454902 / 0.16) 0px 4px 10px -4px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "matrix(1, 0, 0, 1, 0, -4)",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "funnelFocus": [
+      {
+        "accent": "#713bd1",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "color(srgb 0.443137 0.231373 0.819608 / 0.6)",
+        "focus": true,
+        "hover": false,
+        "rect": {
+          "bottom": 436.3250122070313,
+          "height": 153,
+          "left": 40,
+          "right": 380.3875122070313,
+          "top": 283.32501220703125,
+          "width": 340.38751220703125,
+          "x": 40,
+          "y": 283.32501220703125
+        },
+        "shadow": "color(srgb 0.443137 0.231373 0.819608 / 0.28) 0px 12px 26px -6px, color(srgb 0.443137 0.231373 0.819608 / 0.16) 0px 4px 10px -4px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Воронки",
+        "transform": "matrix(1, 0, 0, 1, 0, -4)",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      },
+      {
+        "accent": "#c22574",
+        "arrow": "rgb(113, 59, 209)",
+        "border": "rgba(255, 255, 255, 0.6)",
+        "focus": false,
+        "hover": false,
+        "rect": {
+          "bottom": 440.3250122070313,
+          "height": 153,
+          "left": 393.3875122070313,
+          "right": 733.7875061035156,
+          "top": 287.32501220703125,
+          "width": 340.3999938964844,
+          "x": 393.3875122070313,
+          "y": 287.32501220703125
+        },
+        "shadow": "rgba(23, 42, 59, 0.03) 0px 9px 24px 0px, rgba(23, 42, 59, 0.02) 0px 3px 7px 0px, rgb(255, 255, 255) 0px 1px 0px 0px inset",
+        "title": "Рассылки",
+        "transform": "none",
+        "transition": "transform 0.25s, border-color 0.25s, box-shadow 0.25s"
+      }
+    ],
+    "desktop": {
+      "height": 720,
+      "overflow": false,
+      "width": 1280
+    },
+    "mobile": {
+      "cards": [
+        {
+          "contentOverflow": false,
+          "focus": false,
+          "hover": false,
+          "rect": {
+            "bottom": 369.40000915527344,
+            "height": 151,
+            "left": 18,
+            "right": 409.2000122070313,
+            "top": 218.40000915527344,
+            "width": 391.2000122070313,
+            "x": 18,
+            "y": 218.40000915527344
+          },
+          "title": "Воронки"
+        },
+        {
+          "contentOverflow": false,
+          "focus": false,
+          "hover": false,
+          "rect": {
+            "bottom": 530.3999938964844,
+            "height": 151,
+            "left": 18,
+            "right": 409.2000122070313,
+            "top": 379.3999938964844,
+            "width": 391.2000122070313,
+            "x": 18,
+            "y": 379.3999938964844
+          },
+          "title": "Рассылки"
+        }
+      ],
+      "height": 764,
+      "overflow": false,
+      "width": 442
+    },
+    "console": []
+  },
+  "tests": {
+    "localLanding": "5/5",
+    "productionBuild": "passed including TypeScript",
+    "manualCiPostgres": "280/280 in 25 files",
+    "pipeline": "success"
+  },
+  "screenshots": [
+    "images/landing-card-hover-funnel.png",
+    "images/landing-card-hover-broadcast.png",
+    "images/landing-card-hover-mobile.png"
+  ],
+  "localWebAndPollerStarted": false,
+  "viewportReset": true,
+  "tabPreserved": "markDeliverable; no close()"
+}
