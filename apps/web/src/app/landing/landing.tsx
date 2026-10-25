@@ -930,7 +930,7 @@ function LandingContent() {
             </div>
             <div className={s.heroMiniCards}>
               <a
-                className={`${s.heroMiniCard} ${s.glass}`}
+                className={`${s.heroMiniCard} ${s.heroMiniFunnel} ${s.glass}`}
                 href="#possibilities"
               >
                 <div>
@@ -962,7 +962,10 @@ function LandingContent() {
                   </li>
                 </ul>
               </a>
-              <a className={`${s.heroMiniCard} ${s.glass}`} href="#platform">
+              <a
+                className={`${s.heroMiniCard} ${s.heroMiniBroadcast} ${s.glass}`}
+                href="#platform"
+              >
                 <div>
                   <strong>{t("Рассылки")}</strong>
                   <span>{t("В нужный момент")}</span>

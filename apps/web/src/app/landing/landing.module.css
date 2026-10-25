@@ -483,13 +483,29 @@
   padding: 14px 16px 12px;
   transition:
     transform 250ms,
+    border-color 250ms,
     box-shadow 250ms;
 }
-.heroMiniCard:hover {
+.heroMiniFunnel {
+  --hero-card-accent: var(--landing-secondary);
+}
+.heroMiniBroadcast {
+  --hero-card-accent: var(--landing-primary);
+}
+.heroMiniCard:is(:hover, :focus-visible) {
   transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--hero-card-accent) 60%, transparent);
   box-shadow:
-    0 11px 24px #173b3412,
+    0 12px 26px -6px
+      color-mix(in srgb, var(--hero-card-accent) 28%, transparent),
+    0 4px 10px -4px color-mix(in srgb, var(--hero-card-accent) 16%, transparent),
     inset 0 1px 0 #fff;
+}
+.heroMiniCard:focus-visible {
+  outline-color: var(--hero-card-accent);
+}
+.heroMiniCard:is(:hover, :focus-visible) > div > svg {
+  color: var(--hero-card-accent);
 }
 .heroMiniCard > div {
   display: flex;
@@ -511,6 +527,7 @@
 .heroMiniCard > div > svg {
   margin-left: auto;
   color: var(--landing-secondary);
+  transition: color 250ms;
 }
 .heroMiniCard ul {
   list-style: none;
