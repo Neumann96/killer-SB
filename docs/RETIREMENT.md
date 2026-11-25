@@ -35,3 +35,7 @@ Unit-файлы и helpers сохранены, но masked и отозванны
 ## Проверки публичного доступа
 
 2026-11-25 после удаления, с компьютера основателя: HTTP/HTTPS `/` обоих бывших хостов, HTTPS `/landing` и `/api/health` Flowbot — **6/6 HTTP 410**. Дополнительно с VPS проверены HTTP/HTTPS обоих хостов с явным разрешением на loopback — **4/4 HTTP 410**. Telegram-запросы для QA не выполнялись, локальные web/poller не запускались.
+
+## Сохранение в GitHub
+
+Основная пачка `4cf8dddf2bedc03bca95f176cb741f676a6ab74b` отправлена в `main`; удалённый SHA и чистый worktree подтверждены. Включены оставшийся публичный PNG, документы остановки и workflow без deploy. [Проверка GitHub Actions 45595602045](https://github.com/Neumann96/killer-SB/actions/runs/45595602045) — **success**: **280/280 PostgreSQL tests, 25 файлов**, typecheck, nginx validation, production build, bundle и package прошли. Итоговый docs-коммит фиксирует эти результаты с `[skip ci]`; приложение и workflow после успешной проверки не менялись.
