@@ -1,4 +1,4 @@
-name: Check flowbot and deploy on request
+name: Check flowbot
 on:
   push:
     branches: [main]
@@ -6,10 +6,10 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: flowbot-${{ github.event_name == 'workflow_dispatch' && 'production' || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: flowbot-checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  deploy:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -48,15 +48,3 @@ jobs:
           cp -a apps/web/.next/standalone work/release/web
           cp -a dist work/release/dist
           tar -czf work/release.tar.gz -C work/release web dist
-      - name: Deploy and verify
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/flowbot
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/flowbot ~/.ssh/known_hosts
-          ssh -i ~/.ssh/flowbot -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes root@"$DEPLOY_HOST" "deploy $GITHUB_SHA" < work/release.tar.gz

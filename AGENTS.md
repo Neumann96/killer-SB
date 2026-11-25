@@ -1,5 +1,9 @@
 # Project context and handoff
 
+## Hosting stopped on 2026-11-25
+
+The founder explicitly stopped Flowbot and requested that remaining changes be pushed to GitHub and the platform removed from the VPS. Web, Telegram worker, pgAdmin, backup timer and the dedicated PostgreSQL cluster are inactive and masked; active application files were removed after a verified private backup. Former public hosts return HTTP 410. The deployment key was revoked and the GitHub workflow now runs checks only, including manual runs. The database files and private recovery archives are retained. See `PROJECT_CONTEXT.md` and `docs/RETIREMENT.md`. Do not resume development, local pollers or hosting automatically; await a new request from the founder. The earlier milestone and release notes below are historical.
+
 This repository contains a standalone funnel and messaging automation product developed by a solo founder.
 
 Before product work, read `PROJECT_CONTEXT.md` in the repository root. It is the canonical portable context. Check the actual repository before assuming that planned code, commands, deployments, or tests exist.
